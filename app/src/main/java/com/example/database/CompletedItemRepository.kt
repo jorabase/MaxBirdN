@@ -23,7 +23,14 @@ class CompletedItemRepository(
         scope.launch {
             // Load initial session manager saved IDs into state
             val sessionIds = sessionManager.getCompletedLessonIds()
-            val initialDbIds = try { completedItemDao.getCompletedItemIdsList() } catch (_: Exception) { emptyList() }
+            val initialDbIds = try {
+                completedItemDao.getCompletedItemIdsList()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("CompletedItemRepo", "Failed to read initial completed IDs: ${e.message}")
+                emptyList()
+            }
             val combined = (sessionIds + initialDbIds).filter { it.isNotBlank() }.toSet()
             _completedIdsState.value = combined
 
@@ -38,6 +45,8 @@ class CompletedItemRepository(
                         LessonCacheManager.markLessonCompletedInCache(id)
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 android.util.Log.e("CompletedItemRepo", "Error observing completed items: ${e.message}")
             }
@@ -66,6 +75,8 @@ class CompletedItemRepository(
         )
         try {
             completedItemDao.markCompleted(entity)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             android.util.Log.e("CompletedItemRepo", "Error writing entity to Room DB: ${e.message}")
         }
@@ -81,7 +92,14 @@ class CompletedItemRepository(
         if (itemId.isBlank()) return false
         if (_completedIdsState.value.contains(itemId)) return true
         if (sessionManager.isLessonCompleted(itemId)) return true
-        return try { completedItemDao.isItemCompleted(itemId) } catch (_: Exception) { false }
+        return try {
+            completedItemDao.isItemCompleted(itemId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.w("CompletedItemRepo", "Failed to check completed status for $itemId: ${e.message}")
+            false
+        }
     }
 
     fun isCompletedSync(itemId: String?): Boolean {

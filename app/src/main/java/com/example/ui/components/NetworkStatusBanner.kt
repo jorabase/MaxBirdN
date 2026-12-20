@@ -164,15 +164,13 @@ fun NetworkStatusBanner(
                     Spacer(modifier = Modifier.width(4.dp))
                     IconButton(
                         onClick = { dismissedWhileOffline = true },
-                        modifier = Modifier
-                            .size(32.dp)
-                            .testTag("network_status_dismiss_button")
+                        modifier = Modifier.testTag("network_status_dismiss_button")
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = tr("Dismiss", "বন্ধ করুন"),
                             tint = contentColor.copy(alpha = 0.72f),
-                            modifier = Modifier.size(15.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                     }
                 }

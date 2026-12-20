@@ -18,6 +18,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -227,8 +228,7 @@ fun EditProfileScreen(
                                 )
                             }
                             IconButton(
-                                onClick = { viewModel.clearNameChangeWarning() },
-                                modifier = Modifier.size(24.dp)
+                                onClick = { viewModel.clearNameChangeWarning() }
                             ) {
                                 Icon(
                                     Icons.Default.Close,
@@ -621,7 +621,7 @@ fun EditProfileScreen(
                 // ===== 4. Board Exam Info =====
                 FormSectionCard(
                     title = tr("Board Exam Info", "বোর্ড পরীক্ষার তথ্য"),
-                    icon = Icons.Default.Assignment,
+                    icon = Icons.AutoMirrored.Filled.Assignment,
                     iconTint = Color(0xFFD97706)
                 ) {
                     DropdownSelectorField(
@@ -1023,7 +1023,7 @@ private fun DropdownSelectorField(
                     ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
                 },
                 shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth().menuAnchor(),
+                modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled),
                 singleLine = true
             )
             ExposedDropdownMenu(

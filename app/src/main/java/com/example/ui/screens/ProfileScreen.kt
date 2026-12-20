@@ -93,36 +93,39 @@ fun ProfileScreen(
                     )
                 },
                 actions = {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
-                        modifier = Modifier
-                            .padding(end = 6.dp)
-                            .size(40.dp)
-                    ) {
-                        IconButton(onClick = onNavigateToEditProfile) {
-                            Icon(
-                                Icons.Default.Edit,
-                                contentDescription = tr("Edit Profile", "প্রোফাইল এডিট"),
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(20.dp)
-                            )
+                    IconButton(onClick = onNavigateToEditProfile) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Default.Edit,
+                                    contentDescription = tr("Edit Profile", "প্রোফাইল এডিট"),
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
                     }
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.65f),
-                        modifier = Modifier
-                            .padding(end = 10.dp)
-                            .size(40.dp)
+                    IconButton(
+                        onClick = { showLogoutConfirmDialog = true },
+                        modifier = Modifier.padding(end = 4.dp)
                     ) {
-                        IconButton(onClick = { showLogoutConfirmDialog = true }) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ExitToApp,
-                                contentDescription = tr("Log Out", "লগআউট"),
-                                tint = MaterialTheme.colorScheme.onErrorContainer,
-                                modifier = Modifier.size(20.dp)
-                            )
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.65f),
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.ExitToApp,
+                                    contentDescription = tr("Log Out", "লগআউট"),
+                                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
                     }
                 },

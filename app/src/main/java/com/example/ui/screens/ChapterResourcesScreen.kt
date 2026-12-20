@@ -132,7 +132,6 @@ fun ChapterResourcesScreen(
                     IconButton(
                         onClick = onBack,
                         modifier = Modifier
-                            .size(40.dp)
                             .clip(CircleShape)
                             .testTag("chapter_resources_back_button")
                     ) {

@@ -298,14 +298,20 @@ class ReportCardViewModel(
                 // 1. Fetch real Quarterly Report (no fake/dummy fallback scores)
                 val report: QuarterlyReportResponse? = try {
                     apiService.getQuarterlyReport(programId, phaseId)
-                } catch (_: Exception) {
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    android.util.Log.w("ReportCardVM", "Quarterly report fetch failed: ${e.message}")
                     null
                 }
 
                 // 2. Fetch real Performance Trend (no fake/dummy chart points)
                 val trend: PerformanceTrendResponse? = try {
                     apiService.getPerformanceTrend(phaseId, _uiState.value.trendMetric)
-                } catch (_: Exception) {
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    android.util.Log.w("ReportCardVM", "Performance trend fetch failed: ${e.message}")
                     null
                 }
 
@@ -317,6 +323,8 @@ class ReportCardViewModel(
                     errorMessage = if (report == null) com.example.utils.AppLang.tr("Report data for this quarter is not available yet.", "এই কোয়ার্টারের রিপোর্ট ডেটা এখনো পাওয়া যায়নি।") else null
                 )
 
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     reportData = null,
@@ -336,7 +344,10 @@ class ReportCardViewModel(
                 _uiState.value = _uiState.value.copy(
                     trendData = trend.takeUnless { it.current_phase?.data_points.isNullOrEmpty() }
                 )
-            } catch (_: Exception) {
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("ReportCardVM", "Trend load failed: ${e.message}")
                 _uiState.value = _uiState.value.copy(trendData = null)
             }
         }
@@ -359,7 +370,11 @@ class ReportCardViewModel(
                 leaderboardDao.insertAll(entities)
                 val count = leaderboardDao.getTotalCount()
                 _uiState.update { it.copy(dbTotalStudentCount = count) }
-            } catch (_: Exception) { }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("ReportCardVM", "Failed to save leaderboard to Room: ${e.message}")
+            }
         }
     }
 
@@ -841,25 +856,33 @@ class ReportCardViewModel(
                     val last = profile.last_name?.trim() ?: ""
                     val fullName = "$first $last".trim()
 
+                    val mergedPhone = firstNonBlank(profile.user?.phone, sessionManager.getUserPhone())
                     _uiState.update { current ->
                         current.copy(
-                            currentUserFullProfile = profile,
+                            currentUserFullProfile = mergeStudentProfile(
+                                serverProfile = profile,
+                                studentItem = null,
+                                fallbackPhone = mergedPhone,
+                                fallbackUserId = userId
+                            ),
                             userName = fullName.ifBlank { current.userName },
-                            userAvatar = profile.avatar?.takeIf { it.isNotBlank() && it != "null" } ?: current.userAvatar,
-                            userSchool = profile.school?.name ?: current.userSchool,
-                            userPhone = profile.user?.phone ?: current.userPhone
+                            userAvatar = firstNonBlank(profile.avatar, current.userAvatar),
+                            userSchool = firstNonBlank(profile.school?.name, current.userSchool),
+                            userPhone = firstNonBlank(profile.user?.phone, current.userPhone)
                         )
                     }
 
                     sessionManager.saveUserProfile(
                         firstName = first,
                         lastName = last,
-                        avatar = profile.avatar,
-                        schoolName = profile.school?.name,
-                        classDisplay = profile.`class`?.display ?: profile.`class`?.code,
-                        phone = profile.user?.phone
+                        avatar = firstNonBlank(profile.avatar, sessionManager.getUserAvatar()),
+                        schoolName = firstNonBlank(profile.school?.name, sessionManager.getUserSchoolName()),
+                        classDisplay = firstNonBlank(profile.`class`?.display, profile.`class`?.code),
+                        phone = mergedPhone
                     )
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 android.util.Log.e("ReportCardVM", "Failed to fetch current user profile: ${e.message}")
             }
@@ -877,14 +900,22 @@ class ReportCardViewModel(
         val isSelf = isCurrentUser || (userId.isNotBlank() && userId == myUserId) ||
                 (studentItem != null && studentItem.rank != null && studentItem.rank == _uiState.value.leaderboardData?.user_rank && myUserId.isNotBlank())
         val targetUserId = if (isSelf) myUserId else userId
+        val fallbackPhone = if (isSelf) firstNonBlank(studentItem?.effectivePhone, _uiState.value.userPhone, sessionManager.getUserPhone()) else studentItem?.effectivePhone
 
         viewModelScope.launch {
             if (isSelf) {
                 val cached = _uiState.value.currentUserFullProfile
                 if (cached != null) {
+                    val mergedCached = mergeStudentProfile(
+                        serverProfile = cached,
+                        studentItem = studentItem,
+                        fallbackPhone = fallbackPhone,
+                        fallbackUserId = targetUserId
+                    )
                     _uiState.update {
                         it.copy(
-                            selectedStudentFullProfile = cached,
+                            selectedStudentFullProfile = mergedCached,
+                            currentUserFullProfile = mergedCached,
                             isFetchingStudentProfile = false,
                             profileFetchError = null
                         )
@@ -898,9 +929,16 @@ class ReportCardViewModel(
                     ?: "student_${studentItem?.rank ?: 0}"
                 val cached = _studentProfileCache[cacheKey]
                 if (cached != null) {
+                    val mergedCached = mergeStudentProfile(
+                        serverProfile = cached,
+                        studentItem = studentItem,
+                        fallbackPhone = fallbackPhone,
+                        fallbackUserId = targetUserId
+                    )
+                    _studentProfileCache[cacheKey] = mergedCached
                     _uiState.update {
                         it.copy(
-                            selectedStudentFullProfile = cached,
+                            selectedStudentFullProfile = mergedCached,
                             isFetchingStudentProfile = false,
                             profileFetchError = null
                         )
@@ -976,14 +1014,22 @@ class ReportCardViewModel(
 
                     val res = try {
                         apiService.getProfile(profileQuery)
-                    } catch (_: Exception) {
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        android.util.Log.w("ReportCardVM", "getProfile failed for $targetUserId: ${e.message}")
                         null
                     }
                     serverProfile = res?.data?.profile
                 }
 
                 if (serverProfile != null) {
-                    val finalProfile = serverProfile
+                    val finalProfile = mergeStudentProfile(
+                        serverProfile = serverProfile,
+                        studentItem = studentItem,
+                        fallbackPhone = fallbackPhone,
+                        fallbackUserId = targetUserId
+                    )
                     if (isSelf) {
                         _uiState.update {
                             it.copy(
@@ -1031,6 +1077,8 @@ class ReportCardViewModel(
                         }
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 if (isSelf) {
                     _uiState.update {
@@ -1157,6 +1205,112 @@ class ReportCardViewModel(
     }
 
     // Removed legacy fallback mock data generators — Report Card now renders 100% authentic API data only.
+}
+
+internal fun firstNonBlank(vararg values: String?): String? =
+    values.firstOrNull { !it.isNullOrBlank() && !it.trim().equals("null", ignoreCase = true) }?.trim()
+
+internal fun mergeStudentProfile(
+    serverProfile: UserProfile,
+    studentItem: LeaderboardUserItem?,
+    fallbackPhone: String? = null,
+    fallbackUserId: String = ""
+): UserProfile {
+    val fallbackNameParts = studentItem?.effectiveName
+        ?.trim()
+        ?.takeIf { it.isNotBlank() }
+        ?.split(Regex("\\s+"))
+        .orEmpty()
+    val fallbackFirstName = if (fallbackNameParts.size > 1) {
+        fallbackNameParts.dropLast(1).joinToString(" ")
+    } else {
+        fallbackNameParts.firstOrNull()
+    }
+    val fallbackLastName = if (fallbackNameParts.size > 1) fallbackNameParts.last() else null
+
+    val mergedPhone = firstNonBlank(serverProfile.user?.phone, studentItem?.effectivePhone, fallbackPhone)
+    val mergedEmail = firstNonBlank(serverProfile.user?.email)
+    val mergedUserInfo = if (mergedPhone != null || mergedEmail != null) {
+        UserInfo(phone = mergedPhone, email = mergedEmail)
+    } else {
+        serverProfile.user
+    }
+
+    val mergedDivision = firstNonBlank(
+        serverProfile.school?.address?.division?.display,
+        studentItem?.division,
+        studentItem?.user?.division
+    )
+    val mergedDistrict = firstNonBlank(
+        serverProfile.school?.address?.district?.display,
+        studentItem?.district,
+        studentItem?.user?.district
+    )
+    val mergedSchoolName = firstNonBlank(serverProfile.school?.name, studentItem?.effectiveCollege)
+    val mergedAddress = if (mergedDivision != null || mergedDistrict != null) {
+        SchoolAddressInfo(
+            division = mergedDivision?.let {
+                serverProfile.school?.address?.division?.copy(display = it)
+                    ?: DivisionDistrictInfo(display = it)
+            },
+            district = mergedDistrict?.let {
+                serverProfile.school?.address?.district?.copy(display = it)
+                    ?: DivisionDistrictInfo(display = it)
+            }
+        )
+    } else {
+        serverProfile.school?.address
+    }
+    val mergedSchool = if (mergedSchoolName != null || mergedAddress != null || serverProfile.school != null) {
+        SchoolInfo(
+            id = serverProfile.school?.id,
+            name = mergedSchoolName,
+            address = mergedAddress
+        )
+    } else {
+        null
+    }
+
+    val mergedClass = if (
+        firstNonBlank(serverProfile.`class`?.display, serverProfile.`class`?.code) != null
+    ) {
+        serverProfile.`class`
+    } else {
+        firstNonBlank(studentItem?.batch, studentItem?.user?.batch)?.let {
+            ClassInfo(code = null, display = it)
+        }
+    }
+
+    return serverProfile.copy(
+        id = firstNonBlank(serverProfile.id, fallbackUserId, studentItem?.effectiveUserId),
+        first_name = firstNonBlank(serverProfile.first_name, fallbackFirstName),
+        last_name = firstNonBlank(serverProfile.last_name, fallbackLastName),
+        avatar = firstNonBlank(serverProfile.avatar, studentItem?.effectiveAvatar),
+        gender = firstNonBlank(serverProfile.gender, studentItem?.gender, studentItem?.user?.gender),
+        dob = firstNonBlank(serverProfile.dob, studentItem?.dob, studentItem?.user?.dob),
+        shift = firstNonBlank(serverProfile.shift),
+        guardian_name = firstNonBlank(serverProfile.guardian_name),
+        guardian_mobile = firstNonBlank(serverProfile.guardian_mobile),
+        ssc_board_name = firstNonBlank(serverProfile.ssc_board_name),
+        hsc_board_name = firstNonBlank(serverProfile.hsc_board_name),
+        board_roll_number = firstNonBlank(serverProfile.board_roll_number, studentItem?.effectiveRoll),
+        hsc_board_roll_number = firstNonBlank(serverProfile.hsc_board_roll_number),
+        board_reg_number = firstNonBlank(serverProfile.board_reg_number),
+        study_group = firstNonBlank(
+            serverProfile.study_group,
+            studentItem?.group,
+            studentItem?.study_group,
+            studentItem?.user?.effectiveGroup
+        ),
+        passing_year = firstNonBlank(
+            serverProfile.passing_year,
+            studentItem?.passing_year,
+            studentItem?.user?.passing_year
+        ),
+        `class` = mergedClass,
+        school = mergedSchool,
+        user = mergedUserInfo
+    )
 }
 
 class ReportCardViewModelFactory(

@@ -257,7 +257,11 @@ class VideoProgressManager private constructor(private val context: Context) {
         scope.launch {
             try {
                 database.videoPlaybackProgressDao().deleteProgress(videoKey)
-            } catch (_: Exception) {}
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("VideoProgressMgr", "Failed to delete progress for $videoKey: ${e.message}")
+            }
         }
     }
 

@@ -952,8 +952,7 @@ private fun PdfViewerTopBar(
             // 1. All Pages Grid / Thumbnail Navigator
             if (pageCount > 1) {
                 IconButton(
-                    onClick = onOpenThumbnails,
-                    modifier = Modifier.size(36.dp)
+                    onClick = onOpenThumbnails
                 ) {
                     Icon(
                         imageVector = Icons.Default.GridView,
@@ -966,8 +965,7 @@ private fun PdfViewerTopBar(
 
             // 2. Landscape / Orientation Toggle
             IconButton(
-                onClick = onToggleOrientation,
-                modifier = Modifier.size(36.dp)
+                onClick = onToggleOrientation
             ) {
                 Icon(
                     imageVector = if (isLandscape) Icons.Default.ScreenLockLandscape else Icons.Default.ScreenRotation,
@@ -979,8 +977,7 @@ private fun PdfViewerTopBar(
 
             // 3. Mode Switcher: Continuous Vertical Scroll vs Horizontal Slide Presentation
             IconButton(
-                onClick = onToggleViewMode,
-                modifier = Modifier.size(36.dp)
+                onClick = onToggleViewMode
             ) {
                 Icon(
                     imageVector = if (viewMode == PdfViewMode.VERTICAL_SCROLL) Icons.Default.ViewCarousel else Icons.Default.ViewAgenda,
@@ -992,8 +989,7 @@ private fun PdfViewerTopBar(
 
             // 4. Reading Theme Switcher: Day -> Sepia -> Night
             IconButton(
-                onClick = onCycleTheme,
-                modifier = Modifier.size(36.dp)
+                onClick = onCycleTheme
             ) {
                 Icon(
                     imageVector = when (readingTheme) {
@@ -1014,8 +1010,7 @@ private fun PdfViewerTopBar(
             // 5. Share Button (if permitted)
             if (canShare) {
                 IconButton(
-                    onClick = onShareClick,
-                    modifier = Modifier.size(36.dp)
+                    onClick = onShareClick
                 ) {
                     Icon(
                         imageVector = Icons.Default.Share,
@@ -1047,8 +1042,7 @@ private fun PdfViewerTopBar(
                 }
                 DownloadedItemEntity.STATUS_COMPLETED -> {
                     IconButton(
-                        onClick = onDownloadClick,
-                        modifier = Modifier.size(36.dp)
+                        onClick = onDownloadClick
                     ) {
                         Icon(
                             imageVector = Icons.Default.DownloadDone,
@@ -1060,8 +1054,7 @@ private fun PdfViewerTopBar(
                 }
                 else -> {
                     IconButton(
-                        onClick = onDownloadClick,
-                        modifier = Modifier.size(36.dp)
+                        onClick = onDownloadClick
                     ) {
                         Icon(
                             imageVector = Icons.Default.Download,
@@ -1075,8 +1068,7 @@ private fun PdfViewerTopBar(
 
             // 7. Bookmark Button
             IconButton(
-                onClick = onBookmarkClick,
-                modifier = Modifier.size(36.dp)
+                onClick = onBookmarkClick
             ) {
                 Icon(
                     imageVector = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
@@ -1097,7 +1089,6 @@ private fun PdfViewerTopBar(
                 IconButton(
                     onClick = onDismiss,
                     modifier = Modifier
-                        .size(40.dp)
                         .clip(CircleShape)
                         .testTag("pdf_viewer_close_button")
                 ) {
@@ -1184,7 +1175,6 @@ private fun PdfViewerTopBar(
                     IconButton(
                         onClick = onDismiss,
                         modifier = Modifier
-                            .size(40.dp)
                             .clip(CircleShape)
                             .testTag("pdf_viewer_close_button")
                     ) {

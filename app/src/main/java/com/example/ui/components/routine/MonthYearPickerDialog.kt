@@ -72,11 +72,16 @@ fun MonthYearPickerDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(
-                        onClick = { selectedYear-- },
-                        modifier = Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
-                    ) {
-                        Icon(Icons.Default.ChevronLeft, contentDescription = "Previous Year", modifier = Modifier.size(20.dp))
+                    IconButton(onClick = { selectedYear-- }) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.ChevronLeft, contentDescription = "Previous Year", modifier = Modifier.size(20.dp))
+                        }
                     }
                     Text(
                         text = selectedYear.toString().toBengaliDigits(),
@@ -84,11 +89,16 @@ fun MonthYearPickerDialog(
                         fontWeight = FontWeight.ExtraBold,
                         color = primary
                     )
-                    IconButton(
-                        onClick = { selectedYear++ },
-                        modifier = Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
-                    ) {
-                        Icon(Icons.Default.ChevronRight, contentDescription = "Next Year", modifier = Modifier.size(20.dp))
+                    IconButton(onClick = { selectedYear++ }) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.ChevronRight, contentDescription = "Next Year", modifier = Modifier.size(20.dp))
+                        }
                     }
                 }
 

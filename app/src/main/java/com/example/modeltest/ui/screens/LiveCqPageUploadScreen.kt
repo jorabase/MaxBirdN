@@ -81,7 +81,12 @@ fun LiveCqPageUploadScreen(
                     }
                 }
             } catch (e: Exception) {
-                e.printStackTrace()
+                android.util.Log.e("LiveCqPageUpload", "Failed to read selected image: ${e.message}", e)
+                android.widget.Toast.makeText(
+                    context,
+                    AppLang.tr("Could not read image. Please try again.", "ছবি পড়া যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।"),
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
             }
         }
     }

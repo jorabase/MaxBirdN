@@ -154,7 +154,6 @@ fun SmartNotesScreen(
                         IconButton(
                             onClick = onBack,
                             modifier = Modifier
-                                .size(40.dp)
                                 .clip(CircleShape)
                                 .testTag("smart_notes_back_button")
                         ) {

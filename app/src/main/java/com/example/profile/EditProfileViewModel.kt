@@ -331,7 +331,10 @@ class EditProfileViewModel(
                 _uiState.update {
                     it.copy(districts = res.body ?: emptyList(), isDistrictsLoading = false)
                 }
-            } catch (_: Exception) {
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("EditProfileVM", "Failed to load districts for division $divisionId: ${e.message}")
                 _uiState.update { it.copy(isDistrictsLoading = false) }
             }
         }

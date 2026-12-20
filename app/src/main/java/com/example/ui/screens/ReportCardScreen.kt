@@ -20,6 +20,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
+import androidx.compose.material.icons.automirrored.filled.Assignment
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -52,6 +54,7 @@ import com.example.api.*
 import com.example.reportcard.ReportCardUiState
 import com.example.reportcard.ReportCardViewModel
 import com.example.reportcard.ReportTab
+import com.example.reportcard.firstNonBlank
 import com.example.ui.theme.isAppInDarkTheme
 import com.example.utils.AppLang
 import com.example.utils.AvatarUtils
@@ -143,7 +146,7 @@ fun ReportCardScreen(
     var selectedStudentForProfile by remember { mutableStateOf<LeaderboardUserItem?>(null) }
 
     LaunchedEffect(Unit) {
-        viewModel.checkProfileViewPermission(context)
+        viewModel.checkProfileViewPermission(context, forceRefresh = true)
     }
 
     val shouldLoadMore = remember {
@@ -901,15 +904,17 @@ fun PerformanceReportBanner(
         modifier = Modifier
             .fillMaxWidth()
             .padding(16.dp),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+        shape = RoundedCornerShape(22.dp),
+        border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.28f)),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(
                     Brush.linearGradient(
-                        colors = listOf(Color(0xFF0F172A), Color(0xFF1E293B), Color(0xFF1E3A8A))
+                        colors = listOf(Color(0xFF0B1120), Color(0xFF172554), Color(0xFF1E3A8A))
                     )
                 )
                 .padding(20.dp)
@@ -1215,7 +1220,7 @@ fun LearningActivitySummarySection(
             ActivityChip(
                 count = resourceCount,
                 label = tr("Resources Viewed", "লার্নিং রিসোর্স দেখেছো"),
-                icon = Icons.Default.MenuBook,
+                icon = Icons.AutoMirrored.Filled.MenuBook,
                 iconBg = Color(0xFFEDE9FE),
                 iconColor = Color(0xFF7C3AED),
                 modifier = Modifier.weight(1f)
@@ -1855,15 +1860,24 @@ fun LeaderboardPodiumView(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = palette.cardBg),
-        border = if (palette.isDark) BorderStroke(1.dp, palette.border) else null,
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        border = BorderStroke(1.dp, palette.border),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .background(
+                    Brush.verticalGradient(
+                        colors = if (palette.isDark) {
+                            listOf(Color(0xFF172033), palette.cardBg)
+                        } else {
+                            listOf(Color(0xFFFFFBEB), palette.cardBg)
+                        }
+                    )
+                )
+                .padding(horizontal = 16.dp, vertical = 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
@@ -1935,11 +1949,10 @@ fun PodiumColumn(
     onClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val user = userItem.user
     val score = userItem.effectiveScore
-    val avatarUrl = user?.effectiveAvatar
-    val name = user?.effectiveName ?: tr("Student", "শিক্ষার্থী")
-    val school = user?.effectiveCollege ?: ""
+    val avatarUrl = userItem.effectiveAvatar
+    val name = userItem.effectiveName
+    val school = userItem.effectiveCollege ?: ""
 
     Column(
         modifier = modifier
@@ -1962,13 +1975,22 @@ fun PodiumColumn(
             Spacer(modifier = Modifier.height(2.dp))
         }
 
-        // Avatar with border
+        // Avatar with border (subtle golden halo for 1st place)
         val podiumPalette = LocalReportCardPalette.current
         Box(
             modifier = Modifier
-                .size(if (isWinner) 56.dp else 46.dp)
+                .size(if (isWinner) 60.dp else 48.dp)
                 .clip(CircleShape)
-                .border(2.dp, podiumColor, CircleShape)
+                .background(
+                    if (isWinner) podiumColor.copy(alpha = 0.16f) else Color.Transparent
+                )
+                .border(
+                    width = if (isWinner) 2.5.dp else 2.dp,
+                    color = podiumColor,
+                    shape = CircleShape
+                )
+                .padding(if (isWinner) 2.dp else 0.dp)
+                .clip(CircleShape)
                 .background(podiumPalette.subtleSurface),
             contentAlignment = Alignment.Center
         ) {
@@ -2043,11 +2065,16 @@ fun PodiumColumn(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(pedestalHeight)
-                .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+                .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(podiumColor, podiumColor.copy(alpha = 0.7f))
+                        colors = listOf(podiumColor, podiumColor.copy(alpha = 0.72f))
                     )
+                )
+                .border(
+                    width = 1.dp,
+                    color = Color.White.copy(alpha = 0.22f),
+                    shape = RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp)
                 ),
             contentAlignment = Alignment.Center
         ) {
@@ -2106,16 +2133,17 @@ fun LeaderboardUserRowItem(
     val palette = LocalReportCardPalette.current
     val rank = userItem.rank ?: 0
     val score = userItem.effectiveScore
-    val user = userItem.user
-    val name = user?.effectiveName ?: tr("Student", "শিক্ষার্থী")
-    val avatar = user?.effectiveAvatar
-    val school = user?.effectiveCollege ?: ""
+    val name = userItem.effectiveName
+    val avatar = userItem.effectiveAvatar
+    val school = userItem.effectiveCollege ?: ""
+    val phone = userItem.effectivePhone
+    val canViewProfiles = LocalCanViewProfiles.current
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .then(
-                if (LocalCanViewProfiles.current) Modifier.clickable { onClick() } else Modifier
+                if (canViewProfiles) Modifier.clickable { onClick() } else Modifier
             ),
         shape = RoundedCornerShape(14.dp),
         color = palette.cardBg,
@@ -2179,7 +2207,7 @@ fun LeaderboardUserRowItem(
 
             Spacer(modifier = Modifier.width(12.dp))
 
-            // Name & School
+            // Name, School & Phone (Phone strictly shown only when Access View is enabled)
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = name,
@@ -2198,6 +2226,16 @@ fun LeaderboardUserRowItem(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+                if (canViewProfiles && !phone.isNullOrBlank()) {
+                    Text(
+                        text = phone,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = palette.accentText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
 
             // Score Pill
@@ -2211,6 +2249,16 @@ fun LeaderboardUserRowItem(
                     fontWeight = FontWeight.ExtraBold,
                     color = palette.accentText,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            }
+
+            if (canViewProfiles) {
+                Spacer(modifier = Modifier.width(6.dp))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
+                    contentDescription = null,
+                    tint = palette.textSecondary.copy(alpha = 0.65f),
+                    modifier = Modifier.size(12.dp)
                 )
             }
         }
@@ -2694,14 +2742,14 @@ fun StudentProfileDetailDialog(
         if (combined.isNotBlank()) combined else userItem.effectiveName
     }
 
-    val rawAvatar = fullProfile?.avatar?.takeIf { it.isNotBlank() && it != "null" } ?: userItem.effectiveAvatar
+    val rawAvatar = firstNonBlank(fullProfile?.avatar, userItem.effectiveAvatar)
     val formattedAvatar = AvatarUtils.formatAvatarUrl(rawAvatar, name)
 
-    val phone = (fullProfile?.user?.phone ?: userItem.effectivePhone)?.trim()?.takeIf { it.isNotBlank() && it != "null" }
-    val email = fullProfile?.user?.email?.trim()?.takeIf { it.isNotBlank() && it != "null" }
+    val phone = firstNonBlank(fullProfile?.user?.phone, userItem.effectivePhone)
+    val email = firstNonBlank(fullProfile?.user?.email)
 
     val gender = run {
-        val raw = (fullProfile?.gender ?: userItem.gender ?: userItem.user?.gender)?.trim()?.takeIf { it.isNotBlank() && it != "null" }
+        val raw = firstNonBlank(fullProfile?.gender, userItem.gender, userItem.user?.gender)
         when (raw?.lowercase()) {
             "female", "f", "নারী", "মহিলা" -> AppLang.tr("Female", "মহিলা")
             "male", "m", "পুরুষ" -> AppLang.tr("Male", "পুরুষ")
@@ -2710,7 +2758,7 @@ fun StudentProfileDetailDialog(
     }
 
     val dob = run {
-        val raw = (fullProfile?.dob ?: userItem.dob ?: userItem.user?.dob)?.trim()?.takeIf { it.isNotBlank() && it != "null" }
+        val raw = firstNonBlank(fullProfile?.dob, userItem.dob, userItem.user?.dob)
         if (raw != null) {
             try {
                 val parseFormat = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US)
@@ -2724,14 +2772,14 @@ fun StudentProfileDetailDialog(
         } else null
     }
 
-    val guardianName = fullProfile?.guardian_name?.trim()?.takeIf { it.isNotBlank() && it != "null" }
-    val guardianPhone = fullProfile?.guardian_mobile?.trim()?.takeIf { it.isNotBlank() && it != "null" }
+    val guardianName = firstNonBlank(fullProfile?.guardian_name)
+    val guardianPhone = firstNonBlank(fullProfile?.guardian_mobile)
 
-    val studyGroup = (fullProfile?.study_group ?: userItem.group ?: userItem.study_group ?: userItem.user?.effectiveGroup)?.trim()?.takeIf { it.isNotBlank() && it != "null" }
-    val passingYear = (fullProfile?.passing_year ?: userItem.passing_year ?: userItem.user?.passing_year)?.trim()?.takeIf { it.isNotBlank() && it != "null" }
-    val className = (fullProfile?.`class`?.display ?: fullProfile?.`class`?.code ?: userItem.batch ?: userItem.user?.batch)?.trim()?.takeIf { it.isNotBlank() && it != "null" }
+    val studyGroup = firstNonBlank(fullProfile?.study_group, userItem.group, userItem.study_group, userItem.user?.effectiveGroup)
+    val passingYear = firstNonBlank(fullProfile?.passing_year, userItem.passing_year, userItem.user?.passing_year)
+    val className = firstNonBlank(fullProfile?.`class`?.display, fullProfile?.`class`?.code, userItem.batch, userItem.user?.batch)
 
-    val shift = fullProfile?.shift?.trim()?.takeIf { it.isNotBlank() && it != "null" }?.let {
+    val shift = firstNonBlank(fullProfile?.shift)?.let {
         when (it.lowercase()) {
             "morning" -> AppLang.tr("Morning", "মর্নিং")
             "day" -> AppLang.tr("Day", "ডে")
@@ -2739,16 +2787,16 @@ fun StudentProfileDetailDialog(
         }
     }
 
-    val district = (fullProfile?.school?.address?.district?.display ?: userItem.district ?: userItem.user?.district)?.trim()?.takeIf { it.isNotBlank() && it != "null" }
-    val division = (fullProfile?.school?.address?.division?.display ?: userItem.division ?: userItem.user?.division)?.trim()?.takeIf { it.isNotBlank() && it != "null" }
-    val college = (fullProfile?.school?.name ?: userItem.effectiveCollege)?.trim()?.takeIf { it.isNotBlank() && it != "null" }
+    val district = firstNonBlank(fullProfile?.school?.address?.district?.display, userItem.district, userItem.user?.district)
+    val division = firstNonBlank(fullProfile?.school?.address?.division?.display, userItem.division, userItem.user?.division)
+    val college = firstNonBlank(fullProfile?.school?.name, userItem.effectiveCollege)
 
-    val sscBoard = (fullProfile?.ssc_board_name ?: division?.let { AppLang.tr("$it Education Board", "$it শিক্ষা বোর্ড") })?.trim()?.takeIf { it.isNotBlank() && it != "null" }
-    val hscBoard = (fullProfile?.hsc_board_name ?: division?.let { AppLang.tr("$it Education Board", "$it শিক্ষা বোর্ড") })?.trim()?.takeIf { it.isNotBlank() && it != "null" }
+    val sscBoard = firstNonBlank(fullProfile?.ssc_board_name, division?.let { AppLang.tr("$it Education Board", "$it শিক্ষা বোর্ড") })
+    val hscBoard = firstNonBlank(fullProfile?.hsc_board_name, division?.let { AppLang.tr("$it Education Board", "$it শিক্ষা বোর্ড") })
 
-    val sscRoll = (fullProfile?.board_roll_number ?: userItem.effectiveRoll)?.trim()?.takeIf { it.isNotBlank() && it != "null" }
-    val hscRoll = fullProfile?.hsc_board_roll_number?.trim()?.takeIf { it.isNotBlank() && it != "null" }
-    val regNo = fullProfile?.board_reg_number?.trim()?.takeIf { it.isNotBlank() && it != "null" }
+    val sscRoll = firstNonBlank(fullProfile?.board_roll_number, userItem.effectiveRoll)
+    val hscRoll = firstNonBlank(fullProfile?.hsc_board_roll_number)
+    val regNo = firstNonBlank(fullProfile?.board_reg_number)
 
     val rank = userItem.rank
     val score = userItem.effectiveScore
@@ -3005,20 +3053,18 @@ fun StudentProfileDetailDialog(
                                 }
                             }
 
-                            if (score != null) {
-                                Surface(
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = if (palette.isDark) Color(0xFF064E3B).copy(alpha = 0.55f) else Color(0xFFDCFCE7),
-                                    border = BorderStroke(1.dp, if (palette.isDark) Color(0xFF34D399).copy(alpha = 0.5f) else Color(0xFF86EFAC))
-                                ) {
-                                    Text(
-                                        text = tr("📊 Score: $score%", "📊 স্কোর: ${score.toBn()}%"),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (palette.isDark) Color(0xFF6EE7B7) else Color(0xFF15803D),
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                    )
-                                }
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = if (palette.isDark) Color(0xFF064E3B).copy(alpha = 0.55f) else Color(0xFFDCFCE7),
+                                border = BorderStroke(1.dp, if (palette.isDark) Color(0xFF34D399).copy(alpha = 0.5f) else Color(0xFF86EFAC))
+                            ) {
+                                Text(
+                                    text = tr("📊 Score: $score%", "📊 স্কোর: ${score.toBn()}%"),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (palette.isDark) Color(0xFF6EE7B7) else Color(0xFF15803D),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
                             }
                         }
                     }
@@ -3193,7 +3239,7 @@ fun StudentProfileDetailDialog(
                 // Section 4: Board Exam Information
                 ProfileSectionCard(
                     sectionTitle = tr("Board Exam Info", "বোর্ড পরীক্ষার তথ্য"),
-                    sectionIcon = Icons.Default.Assignment,
+                    sectionIcon = Icons.AutoMirrored.Filled.Assignment,
                     sectionColor = Color(0xFF059669)
                 ) {
                     ProfileInfoRow(
@@ -3250,12 +3296,12 @@ fun StudentProfileDetailDialog(
                         val shareText = AppLang.tr(
                             "🏆 Leaderboard achiever: $name!\n" +
                                     (college?.let { "🏛️ Institution: $it\n" } ?: "") +
-                                    (score?.let { "📊 Score: ${it}% " } ?: "") +
+                                    "📊 Score: ${score}% " +
                                     (rank?.let { "(Rank #${it})\n" } ?: "\n") +
                                     (phone?.let { "📱 Phone: $it" } ?: ""),
                             "🏆 লিডারবোর্ড স্থান অর্জন করেছেন $name!\n" +
                                     (college?.let { "🏛️ কলেজ: $it\n" } ?: "") +
-                                    (score?.let { "📊 স্কোর: ${it}% " } ?: "") +
+                                    "📊 স্কোর: ${score}% " +
                                     (rank?.let { "(র‍্যাংক #${it})\n" } ?: "\n") +
                                     (phone?.let { "📱 মোবাইল: $it" } ?: "")
                         )

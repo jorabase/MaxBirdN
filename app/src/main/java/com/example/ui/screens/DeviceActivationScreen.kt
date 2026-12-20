@@ -34,6 +34,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Login
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -43,7 +44,6 @@ import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Park
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
@@ -1392,8 +1392,8 @@ private fun EnchantedForestBackdrop(
 
                 val birdPath = Path().apply {
                     moveTo(bx - birdSpan, by - wingFlap)
-                    quadraticBezierTo(bx - birdSpan * 0.4f, by - 3.dp.toPx(), bx, by)
-                    quadraticBezierTo(bx + birdSpan * 0.4f, by - 3.dp.toPx(), bx + birdSpan, by - wingFlap)
+                    quadraticTo(bx - birdSpan * 0.4f, by - 3.dp.toPx(), bx, by)
+                    quadraticTo(bx + birdSpan * 0.4f, by - 3.dp.toPx(), bx + birdSpan, by - wingFlap)
                 }
                 drawPath(
                     path = birdPath,
@@ -1626,9 +1626,9 @@ private fun getForestBrandColorForType(type: String): Color {
 private fun getForestBrandIconForType(type: String): ImageVector {
     return when (type.lowercase().trim()) {
         "telegram" -> Icons.AutoMirrored.Filled.Send
-        "whatsapp" -> Icons.Filled.OpenInNew
+        "whatsapp" -> Icons.AutoMirrored.Filled.OpenInNew
         "phone", "call" -> Icons.Filled.Phone
         "website", "web" -> Icons.Filled.Language
-        else -> Icons.Filled.OpenInNew
+        else -> Icons.AutoMirrored.Filled.OpenInNew
     }
 }

@@ -79,7 +79,11 @@ class MainActivity : ComponentActivity() {
             try {
                 com.example.update.InAppApkUpdater.cleanupInstalledOrStaleApks(applicationContext)
                 com.example.utils.AppCacheManager.autoTrimExcessiveCache(applicationContext)
-            } catch (_: Throwable) {}
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                android.util.Log.w("MainActivity", "Startup cleanup failed: ${e.message}")
+            }
         }
 
         // 2. Verify Firebase is initialized correctly
@@ -107,7 +111,7 @@ class MainActivity : ComponentActivity() {
                         AntiTamperSecurity.inspectSecurityViolation(applicationContext)
                     }
                     activeSecurityViolationState.value = detected
-                    delay(8_000L)
+                    delay(12_000L)
                 }
             }
         }
@@ -371,7 +375,11 @@ class MainActivity : ComponentActivity() {
                             requiredUpdateState.value = null
                         }
                     }
-                } catch (_: Throwable) {}
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    android.util.Log.w("MainActivity", "Resume update check failed: ${e.message}")
+                }
 
                 if (com.example.security.DeviceActivationRepository.isConfigured() &&
                     com.example.security.DeviceActivationRepository.isDeviceActivated(applicationContext)
@@ -384,17 +392,16 @@ class MainActivity : ComponentActivity() {
                                 recreate()
                             }
                         }
-                    } catch (_: Throwable) {}
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Throwable) {
+                        android.util.Log.w("MainActivity", "Heartbeat verification failed: ${e.message}")
+                    }
                 }
             }
-        } catch (_: Throwable) {}
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean) {
-        @Suppress("DEPRECATION")
-        super.onPictureInPictureModeChanged(isInPictureInPictureMode)
-        isPipModeState.value = isInPictureInPictureMode
+        } catch (e: Throwable) {
+            android.util.Log.w("MainActivity", "Resume background sync dispatch failed: ${e.message}")
+        }
     }
 
     override fun onPictureInPictureModeChanged(

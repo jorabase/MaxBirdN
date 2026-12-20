@@ -98,7 +98,6 @@ fun PracticeQuizChapterSelectionScreen(
                         IconButton(
                             onClick = onBack,
                             modifier = Modifier
-                                .size(40.dp)
                                 .clip(CircleShape)
                                 .testTag("back_button")
                         ) {

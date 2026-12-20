@@ -396,6 +396,7 @@ BEGIN
                 'is_banned', false,
                 'is_approved', true,
                 'status', 'active',
+                'can_view_profiles', COALESCE(v_dev.can_view_profiles, false),
                 'applied_code', COALESCE(v_dev.applied_code, 'VERIFIED-DEVICE'),
                 'session_token', 'VERIFIED-' || TRIM(p_device_hash)
             );
@@ -429,6 +430,7 @@ BEGIN
             'is_banned', false,
             'is_approved', true,
             'status', 'active',
+            'can_view_profiles', COALESCE(v_act.can_view_profiles, false),
             'session_token', COALESCE(v_act.session_token, 'VERIFIED-' || TRIM(p_device_hash))
         );
     END IF;

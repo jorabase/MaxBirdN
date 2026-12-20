@@ -163,42 +163,45 @@ data class LeaderboardUserItem(
     val user: LeaderboardUserInfo? = null
 ) {
     val effectiveUserId: String?
-        get() = user_id?.takeIf { it.isNotBlank() }
+        get() = cleanReportValue(user_id)
             ?: user?.effectiveId
-            ?: id?.takeIf { it.isNotBlank() }
-            ?: _id?.takeIf { it.isNotBlank() }
-            ?: student_id?.takeIf { it.isNotBlank() }
+            ?: cleanReportValue(id)
+            ?: cleanReportValue(_id)
+            ?: cleanReportValue(student_id)
 
     val effectiveScore: Int
-        get() = score ?: marks ?: 0
+        get() = score ?: marks ?: total_marks ?: 0
 
     val effectiveName: String
         get() = user?.effectiveName
-            ?: name?.takeIf { it.isNotBlank() }
-            ?: full_name?.takeIf { it.isNotBlank() }
+            ?: cleanReportValue(name)
+            ?: cleanReportValue(full_name)
             ?: AppLang.tr("Student", "শিক্ষার্থী")
 
     val effectiveAvatar: String?
         get() = user?.effectiveAvatar
-            ?: avatar?.takeIf { it.isNotBlank() }
-            ?: photo?.takeIf { it.isNotBlank() }
+            ?: cleanReportValue(avatar)
+            ?: cleanReportValue(photo)
 
     val effectiveCollege: String?
         get() = user?.effectiveCollege
-            ?: college?.takeIf { it.isNotBlank() }
-            ?: school?.takeIf { it.isNotBlank() }
-            ?: institution?.takeIf { it.isNotBlank() }
+            ?: cleanReportValue(college)
+            ?: cleanReportValue(school)
+            ?: cleanReportValue(institution)
 
     val effectivePhone: String?
         get() = user?.effectivePhone
-            ?: phone?.takeIf { it.isNotBlank() }
-            ?: mobile?.takeIf { it.isNotBlank() }
+            ?: cleanReportValue(phone)
+            ?: cleanReportValue(mobile)
 
     val effectiveRoll: String?
         get() = user?.effectiveRoll
-            ?: roll_no?.takeIf { it.isNotBlank() }
-            ?: roll?.takeIf { it.isNotBlank() }
+            ?: cleanReportValue(roll_no)
+            ?: cleanReportValue(roll)
 }
+
+private fun cleanReportValue(value: String?): String? =
+    value?.trim()?.takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) }
 
 @JsonClass(generateAdapter = true)
 data class LeaderboardUserInfo(
@@ -231,43 +234,43 @@ data class LeaderboardUserInfo(
     val roll: String? = null
 ) {
     val effectiveId: String?
-        get() = id?.takeIf { it.isNotBlank() }
-            ?: user_id?.takeIf { it.isNotBlank() }
-            ?: _id?.takeIf { it.isNotBlank() }
-            ?: student_id?.takeIf { it.isNotBlank() }
+        get() = cleanReportValue(id)
+            ?: cleanReportValue(user_id)
+            ?: cleanReportValue(_id)
+            ?: cleanReportValue(student_id)
 
     val effectiveName: String
-        get() = name?.takeIf { it.isNotBlank() }
-            ?: full_name?.takeIf { it.isNotBlank() }
+        get() = cleanReportValue(name)
+            ?: cleanReportValue(full_name)
             ?: run {
-                val f = first_name?.trim() ?: ""
-                val l = last_name?.trim() ?: ""
+                val f = cleanReportValue(first_name) ?: ""
+                val l = cleanReportValue(last_name) ?: ""
                 "$f $l".trim()
             }.takeIf { it.isNotBlank() }
             ?: AppLang.tr("Student", "শিক্ষার্থী")
 
     val effectiveAvatar: String?
-        get() = avatar?.takeIf { it.isNotBlank() }
-            ?: photo?.takeIf { it.isNotBlank() }
-            ?: profile_pic?.takeIf { it.isNotBlank() }
-            ?: image?.takeIf { it.isNotBlank() }
+        get() = cleanReportValue(avatar)
+            ?: cleanReportValue(photo)
+            ?: cleanReportValue(profile_pic)
+            ?: cleanReportValue(image)
 
     val effectiveCollege: String?
-        get() = college?.takeIf { it.isNotBlank() }
-            ?: school?.takeIf { it.isNotBlank() }
-            ?: institution?.takeIf { it.isNotBlank() }
+        get() = cleanReportValue(college)
+            ?: cleanReportValue(school)
+            ?: cleanReportValue(institution)
 
     val effectivePhone: String?
-        get() = phone?.takeIf { it.isNotBlank() }
-            ?: mobile?.takeIf { it.isNotBlank() }
+        get() = cleanReportValue(phone)
+            ?: cleanReportValue(mobile)
 
     val effectiveGroup: String?
-        get() = group?.takeIf { it.isNotBlank() }
-            ?: study_group?.takeIf { it.isNotBlank() }
+        get() = cleanReportValue(group)
+            ?: cleanReportValue(study_group)
 
     val effectiveRoll: String?
-        get() = roll_no?.takeIf { it.isNotBlank() }
-            ?: roll?.takeIf { it.isNotBlank() }
+        get() = cleanReportValue(roll_no)
+            ?: cleanReportValue(roll)
 }
 
 @JsonClass(generateAdapter = true)

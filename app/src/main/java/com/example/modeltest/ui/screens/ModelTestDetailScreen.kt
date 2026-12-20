@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.FactCheck
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -352,7 +353,7 @@ fun ModelTestDetailScreen(
                                         .fillMaxWidth()
                                         .height(46.dp)
                                 ) {
-                                    Icon(Icons.Default.FactCheck, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.AutoMirrored.Filled.FactCheck, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(tr("MCQ Answers & Solutions", "MCQ উত্তর ও ব্যাখ্যা"), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                 }
@@ -488,7 +489,7 @@ fun ModelTestDetailScreen(
                     title = "MCQ",
                     count = tr("${info?.mcq_count ?: 30} Questions", "${toBengaliDigits((info?.mcq_count ?: 30).toString())}টি প্রশ্ন"),
                     duration = tr("${mcqMinutes} min", "সময় ${toBengaliDigits(mcqMinutes.toString())} মিনিট"),
-                    icon = Icons.Default.FactCheck,
+                    icon = Icons.AutoMirrored.Filled.FactCheck,
                     iconBg = if (isDark) Color(0xFF0C4A6E).copy(alpha = 0.55f) else Color(0xFFE0F2FE),
                     iconTint = if (isDark) Color(0xFF7DD3FC) else Color(0xFF0284C7),
                     showMasterSolution = !uiState.mcqMasterSolutionUrl.isNullOrBlank(),

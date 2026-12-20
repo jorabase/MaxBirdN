@@ -570,7 +570,9 @@ class AuthViewModel(
         sessionManager.clearSession()
         try {
             com.example.utils.AppCacheManager.clearAllAppCache(sessionManager.appContext)
-        } catch (_: Throwable) {}
+        } catch (e: Throwable) {
+            android.util.Log.w("AuthViewModel", "Clear app cache on logout failed: ${e.message}")
+        }
         _authState.value = AuthState.Idle
         viewModelScope.launch {
             try {
@@ -579,13 +581,25 @@ class AuthViewModel(
                     userIdOverride = logoutUserId,
                     topicsOverride = logoutTopics
                 )
-            } catch (_: Throwable) {}
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                android.util.Log.w("AuthViewModel", "Notification unsubscribe failed: ${e.message}")
+            }
             try {
                 com.example.utils.AppCacheManager.wipeAllAccountAndCacheOnLogout(sessionManager.appContext)
-            } catch (_: Throwable) {}
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                android.util.Log.w("AuthViewModel", "Wipe account cache failed: ${e.message}")
+            }
             try {
                 apiService.logout()
-            } catch (_: Exception) { }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("AuthViewModel", "Logout API call failed: ${e.message}")
+            }
         }
     }
 }

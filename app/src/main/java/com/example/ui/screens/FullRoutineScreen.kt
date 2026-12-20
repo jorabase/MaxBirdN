@@ -291,17 +291,30 @@ fun FullRoutineScreen(
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(
-                        onClick = { coroutineScope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) } },
-                        modifier = Modifier.size(34.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                        onClick = { coroutineScope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) } }
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, tr("Previous week", "পূর্ববর্তী সপ্তাহ"), modifier = Modifier.size(18.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, tr("Previous week", "পূর্ববর্তী সপ্তাহ"), modifier = Modifier.size(18.dp))
+                        }
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
                     IconButton(
-                        onClick = { coroutineScope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) } },
-                        modifier = Modifier.size(34.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                        onClick = { coroutineScope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) } }
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, tr("Next week", "পরবর্তী সপ্তাহ"), modifier = Modifier.size(18.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, tr("Next week", "পরবর্তী সপ্তাহ"), modifier = Modifier.size(18.dp))
+                        }
                     }
                 }
             }

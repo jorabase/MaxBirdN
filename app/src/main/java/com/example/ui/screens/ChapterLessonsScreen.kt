@@ -135,9 +135,7 @@ fun ChapterLessonsScreen(
                 ) {
                     IconButton(
                         onClick = onBack,
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
+                        modifier = Modifier.clip(CircleShape)
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,

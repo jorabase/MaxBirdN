@@ -1037,7 +1037,7 @@ private fun ImportedThemeCard(
                 )
             }
 
-            IconButton(onClick = onCopyCode, modifier = Modifier.size(34.dp)) {
+            IconButton(onClick = onCopyCode) {
                 Icon(
                     imageVector = Icons.Default.ContentCopy,
                     contentDescription = tr("Copy Code", "কোড কপি"),
@@ -1045,7 +1045,7 @@ private fun ImportedThemeCard(
                     modifier = Modifier.size(18.dp)
                 )
             }
-            IconButton(onClick = onDelete, modifier = Modifier.size(34.dp)) {
+            IconButton(onClick = onDelete) {
                 Icon(
                     imageVector = Icons.Default.DeleteOutline,
                     contentDescription = tr("Delete", "মুছুন"),

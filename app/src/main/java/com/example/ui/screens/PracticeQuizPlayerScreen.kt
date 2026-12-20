@@ -134,7 +134,6 @@ fun PracticeQuizPlayerScreen(
                         IconButton(
                             onClick = { showExitDialog = true },
                             modifier = Modifier
-                                .size(38.dp)
                                 .clip(CircleShape)
                                 .testTag("player_close_button")
                         ) {

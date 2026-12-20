@@ -67,8 +67,8 @@ abstract class AppDatabase : RoomDatabase() {
                                 "CREATE INDEX IF NOT EXISTS idx_downloaded_items_local_path " +
                                     "ON downloaded_items(localFilePath)"
                             )
-                        } catch (_: Exception) {
-                            // Ignore if table structure is being migrated
+                        } catch (e: Exception) {
+                            android.util.Log.w("AppDatabase", "Skipped optional index creation: ${e.message}")
                         }
                     }
                 })

@@ -153,14 +153,16 @@ fun CourseSwitcherBottomSheet(
                     )
                 }
 
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
-                ) {
-                    Icon(Icons.Default.Close, "Close", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurface)
+                IconButton(onClick = onDismiss) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Close, "Close", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurface)
+                    }
                 }
             }
 
