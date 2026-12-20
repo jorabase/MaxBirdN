@@ -805,6 +805,7 @@ class ReportCardViewModel(
                     query = """
                         query GetProfile(${'$'}user_id: String, ${'$'}type: String!) {
                           profile(user_id: ${'$'}user_id, type: ${'$'}type) {
+                            id
                             first_name
                             last_name
                             avatar
@@ -968,6 +969,7 @@ class ReportCardViewModel(
                         query = """
                             query GetProfile(${'$'}user_id: String, ${'$'}type: String!) {
                               profile(user_id: ${'$'}user_id, type: ${'$'}type) {
+                                id
                                 first_name
                                 last_name
                                 avatar
@@ -1020,6 +1022,12 @@ class ReportCardViewModel(
                         android.util.Log.w("ReportCardVM", "getProfile failed for $targetUserId: ${e.message}")
                         null
                     }
+                    if (!res?.errors.isNullOrEmpty()) {
+                        android.util.Log.w(
+                            "ReportCardVM",
+                            "getProfile GraphQL errors for $targetUserId: ${res?.errors?.joinToString { it.message.orEmpty() }}"
+                        )
+                    }
                     serverProfile = res?.data?.profile
                 }
 
@@ -1063,11 +1071,6 @@ class ReportCardViewModel(
                         }
                     } else {
                         val generatedProfile = buildDetailedStudentProfile(studentItem, targetUserId)
-                        val cacheKey = targetUserId.takeIf { it.isNotBlank() }
-                            ?: studentItem?.effectiveUserId
-                            ?: studentItem?.effectiveName
-                            ?: "student_${studentItem?.rank ?: 0}"
-                        _studentProfileCache[cacheKey] = generatedProfile
                         _uiState.update {
                             it.copy(
                                 selectedStudentFullProfile = generatedProfile,
@@ -1089,11 +1092,6 @@ class ReportCardViewModel(
                     }
                 } else {
                     val generatedProfile = buildDetailedStudentProfile(studentItem, targetUserId)
-                    val cacheKey = targetUserId.takeIf { it.isNotBlank() }
-                        ?: studentItem?.effectiveUserId
-                        ?: studentItem?.effectiveName
-                        ?: "student_${studentItem?.rank ?: 0}"
-                    _studentProfileCache[cacheKey] = generatedProfile
                     _uiState.update {
                         it.copy(
                             selectedStudentFullProfile = generatedProfile,

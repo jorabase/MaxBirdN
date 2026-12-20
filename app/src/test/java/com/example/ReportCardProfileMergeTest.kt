@@ -3,17 +3,75 @@ package com.example
 import com.example.api.ClassInfo
 import com.example.api.LeaderboardUserInfo
 import com.example.api.LeaderboardUserItem
+import com.example.api.ProfileResponse
 import com.example.api.SchoolAddressInfo
 import com.example.api.SchoolInfo
 import com.example.api.UserInfo
 import com.example.api.UserProfile
 import com.example.reportcard.firstNonBlank
 import com.example.reportcard.mergeStudentProfile
+import com.squareup.moshi.Moshi
+import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ReportCardProfileMergeTest {
+
+    @Test
+    fun profileResponse_parsesEvenWhenIdAndOptionalKeysAreOmitted() {
+        val moshi = Moshi.Builder()
+            .addLast(KotlinJsonAdapterFactory())
+            .build()
+        val adapter = moshi.adapter(ProfileResponse::class.java)
+        val json = """
+            {
+              "data": {
+                "profile": {
+                  "first_name": "A R Tanvir",
+                  "last_name": "Tanvir",
+                  "gender": "M",
+                  "dob": "2008-05-12T00:00:00",
+                  "shift": "morning",
+                  "guardian_name": "Karim Mia",
+                  "guardian_mobile": "01711112222",
+                  "ssc_board_name": "Cumilla",
+                  "hsc_board_name": "Chattogram",
+                  "board_roll_number": "123456",
+                  "hsc_board_roll_number": "654321",
+                  "board_reg_number": "1912345678",
+                  "study_group": "HUM",
+                  "class": { "display": "Class 11" },
+                  "school": {
+                    "name": "CHOUMUHANI GOVT. S. A. COLLEGE",
+                    "address": {
+                      "district": { "display": "Noakhali" },
+                      "division": { "display": "Chattogram" }
+                    }
+                  },
+                  "user": { "phone": "01812345678" }
+                }
+              }
+            }
+        """.trimIndent()
+
+        val parsed = adapter.fromJson(json)
+        val profile = parsed?.data?.profile
+        assertNotNull(profile)
+        assertEquals("01812345678", profile?.user?.phone)
+        assertEquals("M", profile?.gender)
+        assertEquals("2008-05-12T00:00:00", profile?.dob)
+        assertEquals("morning", profile?.shift)
+        assertEquals("Karim Mia", profile?.guardian_name)
+        assertEquals("01711112222", profile?.guardian_mobile)
+        assertEquals("123456", profile?.board_roll_number)
+        assertEquals("654321", profile?.hsc_board_roll_number)
+        assertEquals("1912345678", profile?.board_reg_number)
+        assertEquals("Chattogram", profile?.school?.address?.division?.display)
+        assertEquals("Noakhali", profile?.school?.address?.district?.display)
+        assertNull(profile?.id)
+    }
 
     @Test
     fun firstNonBlank_skipsNullBlankWhitespaceAndLiteralNull() {

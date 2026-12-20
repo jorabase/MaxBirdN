@@ -136,7 +136,7 @@ class EditProfileViewModel(
                     query = """
                         query GetProfile(${'$'}user_id: String, ${'$'}type: String!) {
                           profile(user_id: ${'$'}user_id, type: ${'$'}type) {
-                            first_name last_name avatar gender dob shift
+                            id first_name last_name avatar gender dob shift
                             guardian_name guardian_mobile
                             ssc_board_name hsc_board_name
                             board_roll_number hsc_board_roll_number board_reg_number

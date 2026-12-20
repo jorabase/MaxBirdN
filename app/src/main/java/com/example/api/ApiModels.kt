@@ -281,18 +281,19 @@ data class SetPinResponse(
 // ==========================================
 @JsonClass(generateAdapter = true)
 data class ProfileResponse(
-    val data: ProfileData?
+    val data: ProfileData? = null,
+    val errors: List<GraphQlError>? = null
 )
 
 @JsonClass(generateAdapter = true)
 data class ProfileData(
-    val profile: UserProfile?
+    val profile: UserProfile? = null
 )
 
 @JsonClass(generateAdapter = true)
 data class UserProfile(
-    val id: String?,
-    val first_name: String?,
+    val id: String? = null,
+    val first_name: String? = null,
     val last_name: String? = null,
     val avatar: String? = null,
     val gender: String? = null,
@@ -315,14 +316,14 @@ data class UserProfile(
 
 @JsonClass(generateAdapter = true)
 data class ClassInfo(
-    val code: String?,
-    val display: String?
+    val code: String? = null,
+    val display: String? = null
 )
 
 @JsonClass(generateAdapter = true)
 data class SchoolInfo(
-    val id: String?,
-    val name: String?,
+    val id: String? = null,
+    val name: String? = null,
     val address: SchoolAddressInfo? = null
 )
 
@@ -340,8 +341,8 @@ data class DivisionDistrictInfo(
 
 @JsonClass(generateAdapter = true)
 data class UserInfo(
-    val phone: String?,
-    val email: String?
+    val phone: String? = null,
+    val email: String? = null
 )
 
 // Address API Models (/address)
