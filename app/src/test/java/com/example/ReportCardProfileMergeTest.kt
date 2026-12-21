@@ -10,6 +10,7 @@ import com.example.api.UserInfo
 import com.example.api.UserProfile
 import com.example.reportcard.firstNonBlank
 import com.example.reportcard.mergeStudentProfile
+import com.example.reportcard.resolveProfileCandidateIds
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import org.junit.Assert.assertEquals
@@ -155,5 +156,59 @@ class ReportCardProfileMergeTest {
             fallbackPhone = "01911223344"
         )
         assertEquals("01911223344", mergedSelf.user?.phone)
+    }
+
+    @Test
+    fun resolveProfileCandidateIds_filtersBlankLiteralNullAndSyntheticRoomKeys() {
+        val item = LeaderboardUserItem(
+            id = "prog1_phase2_all_18_12345",
+            _id = "alt_id_1",
+            user_id = "  ",
+            student_id = "student_99",
+            user = LeaderboardUserInfo(
+                id = "real_user_1",
+                user_id = "real_user_1",
+                _id = "null",
+                student_id = "student_99"
+            )
+        )
+        val candidates = resolveProfileCandidateIds(
+            primaryId = "prog1_phase2_all_18_12345",
+            studentItem = item,
+            programId = "prog1",
+            phaseId = "phase2"
+        )
+        assertEquals(listOf("real_user_1", "student_99", "alt_id_1"), candidates)
+    }
+
+    @Test
+    fun effectivePhone_supportsAlternatePhoneAliasFields() {
+        assertEquals(
+            "01711111111",
+            LeaderboardUserItem(phone_number = "01711111111").effectivePhone
+        )
+        assertEquals(
+            "01722222222",
+            LeaderboardUserItem(mobile_number = "01722222222").effectivePhone
+        )
+        assertEquals(
+            "01733333333",
+            LeaderboardUserItem(contact = "01733333333").effectivePhone
+        )
+        assertEquals(
+            "01744444444",
+            LeaderboardUserItem(contact_number = "01744444444").effectivePhone
+        )
+        assertEquals(
+            "01755555555",
+            LeaderboardUserItem(msisdn = "01755555555").effectivePhone
+        )
+        assertEquals(
+            "01866666666",
+            LeaderboardUserItem(
+                user = LeaderboardUserInfo(msisdn = "01866666666"),
+                phone = "01711111111"
+            ).effectivePhone
+        )
     }
 }

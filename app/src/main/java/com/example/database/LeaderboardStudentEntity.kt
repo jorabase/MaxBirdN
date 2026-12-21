@@ -36,9 +36,10 @@ data class LeaderboardStudentEntity(
     val updatedAt: Long = System.currentTimeMillis()
 ) {
     fun toUserItem(): LeaderboardUserItem {
+        val realUserId = userId.takeIf { it.isNotBlank() }
         val userInfo = LeaderboardUserInfo(
-            id = userId.ifBlank { id },
-            user_id = userId.ifBlank { id },
+            id = realUserId,
+            user_id = realUserId,
             name = name,
             full_name = name,
             avatar = avatar,
@@ -54,8 +55,8 @@ data class LeaderboardStudentEntity(
         )
 
         return LeaderboardUserItem(
-            id = userId.ifBlank { id },
-            user_id = userId.ifBlank { id },
+            id = realUserId,
+            user_id = realUserId,
             name = name,
             full_name = name,
             avatar = avatar,

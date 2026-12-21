@@ -146,6 +146,11 @@ data class LeaderboardUserItem(
     val institution: String? = null,
     val phone: String? = null,
     val mobile: String? = null,
+    val phone_number: String? = null,
+    val mobile_number: String? = null,
+    val contact: String? = null,
+    val contact_number: String? = null,
+    val msisdn: String? = null,
     val dob: String? = null,
     val gender: String? = null,
     val district: String? = null,
@@ -193,6 +198,11 @@ data class LeaderboardUserItem(
         get() = user?.effectivePhone
             ?: cleanReportValue(phone)
             ?: cleanReportValue(mobile)
+            ?: cleanReportValue(phone_number)
+            ?: cleanReportValue(mobile_number)
+            ?: cleanReportValue(contact)
+            ?: cleanReportValue(contact_number)
+            ?: cleanReportValue(msisdn)
 
     val effectiveRoll: String?
         get() = user?.effectiveRoll
@@ -222,6 +232,11 @@ data class LeaderboardUserInfo(
     val institution: String? = null,
     val phone: String? = null,
     val mobile: String? = null,
+    val phone_number: String? = null,
+    val mobile_number: String? = null,
+    val contact: String? = null,
+    val contact_number: String? = null,
+    val msisdn: String? = null,
     val dob: String? = null,
     val gender: String? = null,
     val district: String? = null,
@@ -263,6 +278,11 @@ data class LeaderboardUserInfo(
     val effectivePhone: String?
         get() = cleanReportValue(phone)
             ?: cleanReportValue(mobile)
+            ?: cleanReportValue(phone_number)
+            ?: cleanReportValue(mobile_number)
+            ?: cleanReportValue(contact)
+            ?: cleanReportValue(contact_number)
+            ?: cleanReportValue(msisdn)
 
     val effectiveGroup: String?
         get() = cleanReportValue(group)

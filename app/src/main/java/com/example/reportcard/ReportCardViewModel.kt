@@ -958,77 +958,171 @@ class ReportCardViewModel(
 
             try {
                 var serverProfile: UserProfile? = null
+                var lastDiagnosticError: String? = null
 
-                if (isSelf || targetUserId.isNotBlank()) {
-                    val vars = mutableMapOf<String, Any>("type" to "student")
-                    if (targetUserId.isNotBlank()) {
-                        vars["user_id"] = targetUserId
-                    }
+                val candidateIds = if (isSelf) {
+                    listOf(myUserId)
+                } else {
+                    resolveProfileCandidateIds(
+                        primaryId = targetUserId,
+                        studentItem = studentItem,
+                        programId = _uiState.value.programId,
+                        phaseId = _uiState.value.selectedPhase?.id.orEmpty()
+                    )
+                }
 
-                    val profileQuery = GraphQlQuery(
-                        query = """
-                            query GetProfile(${'$'}user_id: String, ${'$'}type: String!) {
-                              profile(user_id: ${'$'}user_id, type: ${'$'}type) {
-                                id
-                                first_name
-                                last_name
-                                avatar
-                                gender
-                                dob
-                                shift
-                                guardian_name
-                                guardian_mobile
-                                ssc_board_name
-                                hsc_board_name
-                                board_roll_number
-                                hsc_board_roll_number
-                                board_reg_number
-                                study_group
-                                passing_year
-                                class {
+                if (candidateIds.isNotEmpty()) {
+                    val fullQueryString = """
+                        query GetProfile(${'$'}user_id: String, ${'$'}type: String!) {
+                          profile(user_id: ${'$'}user_id, type: ${'$'}type) {
+                            id
+                            first_name
+                            last_name
+                            avatar
+                            gender
+                            dob
+                            shift
+                            guardian_name
+                            guardian_mobile
+                            ssc_board_name
+                            hsc_board_name
+                            board_roll_number
+                            hsc_board_roll_number
+                            board_reg_number
+                            study_group
+                            passing_year
+                            class {
+                              code
+                              display
+                            }
+                            school {
+                              id
+                              name
+                              address {
+                                district {
                                   code
                                   display
                                 }
-                                school {
-                                  id
-                                  name
-                                  address {
-                                    district {
-                                      code
-                                      display
-                                    }
-                                    division {
-                                      code
-                                      display
-                                    }
-                                  }
-                                }
-                                user {
-                                  email
-                                  phone
+                                division {
+                                  code
+                                  display
                                 }
                               }
                             }
-                        """.trimIndent(),
-                        operationName = "GetProfile",
-                        variables = vars
-                    )
+                            user {
+                              email
+                              phone
+                            }
+                          }
+                        }
+                    """.trimIndent()
 
-                    val res = try {
-                        apiService.getProfile(profileQuery)
-                    } catch (e: kotlinx.coroutines.CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        android.util.Log.w("ReportCardVM", "getProfile failed for $targetUserId: ${e.message}")
-                        null
+                    val coreQueryString = """
+                        query GetProfile(${'$'}user_id: String, ${'$'}type: String!) {
+                          profile(user_id: ${'$'}user_id, type: ${'$'}type) {
+                            id
+                            first_name
+                            last_name
+                            avatar
+                            gender
+                            dob
+                            study_group
+                            passing_year
+                            class {
+                              code
+                              display
+                            }
+                            school {
+                              id
+                              name
+                              address {
+                                district {
+                                  code
+                                  display
+                                }
+                                division {
+                                  code
+                                  display
+                                }
+                              }
+                            }
+                            user {
+                              phone
+                              email
+                            }
+                          }
+                        }
+                    """.trimIndent()
+
+                    for (candidateId in candidateIds) {
+                        val vars = mutableMapOf<String, Any>("type" to "student")
+                        if (candidateId.isNotBlank()) {
+                            vars["user_id"] = candidateId
+                        }
+
+                        val fullRes = try {
+                            apiService.getProfile(
+                                GraphQlQuery(
+                                    query = fullQueryString,
+                                    operationName = "GetProfile",
+                                    variables = vars
+                                )
+                            )
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            lastDiagnosticError = e.message
+                            android.util.Log.w("ReportCardVM", "getProfile(full) failed for $candidateId: ${e.message}")
+                            null
+                        }
+
+                        if (!fullRes?.errors.isNullOrEmpty()) {
+                            val errText = fullRes?.errors?.mapNotNull { it.message?.trim()?.takeIf { m -> m.isNotEmpty() } }?.joinToString("; ")
+                            if (!errText.isNullOrBlank()) {
+                                lastDiagnosticError = errText
+                            }
+                            android.util.Log.w("ReportCardVM", "getProfile(full) GraphQL errors for $candidateId: $errText")
+                        }
+
+                        serverProfile = fullRes?.data?.profile
+
+                        if (serverProfile == null) {
+                            val coreRes = try {
+                                apiService.getProfile(
+                                    GraphQlQuery(
+                                        query = coreQueryString,
+                                        operationName = "GetProfile",
+                                        variables = vars
+                                    )
+                                )
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                if (lastDiagnosticError.isNullOrBlank()) {
+                                    lastDiagnosticError = e.message
+                                }
+                                android.util.Log.w("ReportCardVM", "getProfile(core) failed for $candidateId: ${e.message}")
+                                null
+                            }
+                            if (!coreRes?.errors.isNullOrEmpty()) {
+                                val errText = coreRes?.errors?.mapNotNull { it.message?.trim()?.takeIf { m -> m.isNotEmpty() } }?.joinToString("; ")
+                                if (!errText.isNullOrBlank()) {
+                                    lastDiagnosticError = errText
+                                }
+                                android.util.Log.w("ReportCardVM", "getProfile(core) GraphQL errors for $candidateId: $errText")
+                            }
+                            serverProfile = coreRes?.data?.profile
+                        }
+
+                        if (serverProfile != null) {
+                            break
+                        }
                     }
-                    if (!res?.errors.isNullOrEmpty()) {
-                        android.util.Log.w(
-                            "ReportCardVM",
-                            "getProfile GraphQL errors for $targetUserId: ${res?.errors?.joinToString { it.message.orEmpty() }}"
-                        )
-                    }
-                    serverProfile = res?.data?.profile
+                } else {
+                    lastDiagnosticError = com.example.utils.AppLang.tr(
+                        "Student user ID not available from leaderboard.",
+                        "লিডারবোর্ড থেকে শিক্ষার্থীর ইউজার আইডি পাওয়া যায়নি।"
+                    )
                 }
 
                 if (serverProfile != null) {
@@ -1038,18 +1132,29 @@ class ReportCardViewModel(
                         fallbackPhone = fallbackPhone,
                         fallbackUserId = targetUserId
                     )
+                    val missingPrivateFields = finalProfile.user?.phone.isNullOrBlank() &&
+                        finalProfile.guardian_mobile.isNullOrBlank() &&
+                        finalProfile.dob.isNullOrBlank() &&
+                        finalProfile.board_roll_number.isNullOrBlank() &&
+                        finalProfile.board_reg_number.isNullOrBlank()
+                    val infoNotice = if (!isSelf && missingPrivateFields) {
+                        lastDiagnosticError?.takeIf { it.isNotBlank() } ?: com.example.utils.AppLang.tr(
+                            "Server did not provide private details (phone, guardian, DOB, roll) for this student.",
+                            "সার্ভার থেকে এই শিক্ষার্থীর ব্যক্তিগত তথ্য (ফোন, অভিভাবক, জন্ম তারিখ, রোল) প্রদান করা হয়নি।"
+                        )
+                    } else null
+
                     if (isSelf) {
                         _uiState.update {
                             it.copy(
                                 selectedStudentFullProfile = finalProfile,
                                 currentUserFullProfile = finalProfile,
                                 isFetchingStudentProfile = false,
-                                profileFetchError = null
+                                profileFetchError = infoNotice
                             )
                         }
                     } else {
-                        val cacheKey = targetUserId.takeIf { it.isNotBlank() }
-                            ?: studentItem?.effectiveUserId
+                        val cacheKey = candidateIds.firstOrNull()
                             ?: studentItem?.effectiveName
                             ?: "student_${studentItem?.rank ?: 0}"
                         _studentProfileCache[cacheKey] = finalProfile
@@ -1057,7 +1162,7 @@ class ReportCardViewModel(
                             it.copy(
                                 selectedStudentFullProfile = finalProfile,
                                 isFetchingStudentProfile = false,
-                                profileFetchError = null
+                                profileFetchError = infoNotice
                             )
                         }
                     }
@@ -1066,16 +1171,19 @@ class ReportCardViewModel(
                         _uiState.update {
                             it.copy(
                                 isFetchingStudentProfile = false,
-                                profileFetchError = if (it.selectedStudentFullProfile == null) com.example.utils.AppLang.tr("Details not found", "তথ্য পাওয়া যায়নি") else null
+                                profileFetchError = lastDiagnosticError ?: if (it.selectedStudentFullProfile == null) com.example.utils.AppLang.tr("Details not found", "তথ্য পাওয়া যায়নি") else null
                             )
                         }
                     } else {
-                        val generatedProfile = buildDetailedStudentProfile(studentItem, targetUserId)
+                        val generatedProfile = buildDetailedStudentProfile(studentItem, targetUserId, isSelf = false)
                         _uiState.update {
                             it.copy(
                                 selectedStudentFullProfile = generatedProfile,
                                 isFetchingStudentProfile = false,
-                                profileFetchError = null
+                                profileFetchError = lastDiagnosticError ?: com.example.utils.AppLang.tr(
+                                    "Server did not return full profile details for this student.",
+                                    "সার্ভার থেকে এই শিক্ষার্থীর পূর্ণাঙ্গ প্রোফাইল তথ্য পাওয়া যায়নি।"
+                                )
                             )
                         }
                     }
@@ -1091,12 +1199,12 @@ class ReportCardViewModel(
                         )
                     }
                 } else {
-                    val generatedProfile = buildDetailedStudentProfile(studentItem, targetUserId)
+                    val generatedProfile = buildDetailedStudentProfile(studentItem, targetUserId, isSelf = false)
                     _uiState.update {
                         it.copy(
                             selectedStudentFullProfile = generatedProfile,
                             isFetchingStudentProfile = false,
-                            profileFetchError = null
+                            profileFetchError = e.localizedMessage
                         )
                     }
                 }
@@ -1104,7 +1212,11 @@ class ReportCardViewModel(
         }
     }
 
-    private fun buildDetailedStudentProfile(studentItem: LeaderboardUserItem?, targetUserId: String): UserProfile {
+    private fun buildDetailedStudentProfile(
+        studentItem: LeaderboardUserItem?,
+        targetUserId: String,
+        isSelf: Boolean = false
+    ): UserProfile {
         val rawName = studentItem?.effectiveName ?: com.example.utils.AppLang.tr("Student", "শিক্ষার্থী")
         val nameParts = rawName.trim().split(Regex("\\s+"))
         val firstName = if (nameParts.size > 1) nameParts.dropLast(1).joinToString(" ") else nameParts.firstOrNull() ?: rawName
@@ -1120,34 +1232,40 @@ class ReportCardViewModel(
         val userDistrict = studentItem?.district ?: studentItem?.user?.district
         val userDivision = studentItem?.division ?: studentItem?.user?.division
 
-        val inferredDivision = userDivision?.takeIf { it.isNotBlank() && it != "null" }
-
-        val inferredDistrict = userDistrict?.takeIf { it.isNotBlank() && it != "null" }
+        val inferredDivision = firstNonBlank(userDivision)
+        val inferredDistrict = firstNonBlank(userDistrict)
 
         val boardName = inferredDivision?.let { com.example.utils.AppLang.tr("$it Education Board", "$it শিক্ষা বোর্ড") }
 
-        val studyGroup = studentItem?.group
-            ?: studentItem?.study_group
-            ?: studentItem?.user?.effectiveGroup
-            ?: sessionManager.getUserGroup()
-            ?: ""
+        val studyGroup = firstNonBlank(
+            studentItem?.group,
+            studentItem?.study_group,
+            studentItem?.user?.effectiveGroup,
+            if (isSelf) sessionManager.getUserGroup() else null
+        ) ?: ""
 
-        val batchDisplay = studentItem?.batch
-            ?: studentItem?.user?.batch
-            ?: sessionManager.getUserBatchId()
-            ?: sessionManager.getActiveProgramBatchId()
-            ?: ""
+        val batchDisplay = firstNonBlank(
+            studentItem?.batch,
+            studentItem?.user?.batch,
+            if (isSelf) sessionManager.getUserBatchId() else null,
+            if (isSelf) sessionManager.getActiveProgramBatchId() else null
+        ) ?: ""
 
-        val passingYear = studentItem?.passing_year
-            ?: studentItem?.user?.passing_year
-            ?: com.example.syllabus.extractPassingYear(batchDisplay)
-            ?: sessionManager.getAcademicPassingYear()
-            ?: ""
+        val passingYear = firstNonBlank(
+            studentItem?.passing_year,
+            studentItem?.user?.passing_year,
+            com.example.syllabus.extractPassingYear(batchDisplay),
+            if (isSelf) sessionManager.getAcademicPassingYear() else null
+        ) ?: ""
 
         val gender = studentItem?.gender ?: studentItem?.user?.gender
         val dob = studentItem?.dob ?: studentItem?.user?.dob
 
-        val studentPhone = studentItem?.effectivePhone
+        val studentPhone = if (isSelf) {
+            firstNonBlank(studentItem?.effectivePhone, sessionManager.getUserPhone())
+        } else {
+            studentItem?.effectivePhone
+        }
         val userInfo = if (!studentPhone.isNullOrBlank()) {
             UserInfo(phone = studentPhone, email = null)
         } else null
@@ -1203,6 +1321,33 @@ class ReportCardViewModel(
     }
 
     // Removed legacy fallback mock data generators — Report Card now renders 100% authentic API data only.
+}
+
+internal fun resolveProfileCandidateIds(
+    primaryId: String,
+    studentItem: LeaderboardUserItem?,
+    programId: String = "",
+    phaseId: String = ""
+): List<String> {
+    val syntheticPrefix = if (programId.isNotBlank() && phaseId.isNotBlank()) "${programId}_${phaseId}_" else ""
+    return listOfNotNull(
+        primaryId,
+        studentItem?.user_id,
+        studentItem?.user?.user_id,
+        studentItem?.user?.id,
+        studentItem?.user?._id,
+        studentItem?.user?.student_id,
+        studentItem?.id,
+        studentItem?._id,
+        studentItem?.student_id
+    )
+        .map { it.trim() }
+        .filter { candidate ->
+            candidate.isNotBlank() &&
+                !candidate.equals("null", ignoreCase = true) &&
+                (syntheticPrefix.isEmpty() || !candidate.startsWith(syntheticPrefix))
+        }
+        .distinct()
 }
 
 internal fun firstNonBlank(vararg values: String?): String? =

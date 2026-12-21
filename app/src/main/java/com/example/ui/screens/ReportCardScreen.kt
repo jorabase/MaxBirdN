@@ -2906,7 +2906,7 @@ fun StudentProfileDetailDialog(
                     }
                 }
                 Spacer(modifier = Modifier.height(8.dp))
-            } else if (fullProfile == null && !errorMessage.isNullOrBlank()) {
+            } else if (!errorMessage.isNullOrBlank()) {
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -2916,16 +2916,20 @@ fun StudentProfileDetailDialog(
                     border = BorderStroke(1.dp, if (palette.isDark) Color(0xFFD97706).copy(alpha = 0.5f) else Color(0xFFFDE68A))
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = tr("Failed to load details", "সম্পূর্ণ বিবরণ লোড করা যায়নি"),
-                            fontSize = 12.sp,
+                            text = errorMessage,
+                            fontSize = 11.sp,
                             color = if (palette.isDark) Color(0xFFFCD34D) else Color(0xFFB45309),
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.weight(1f)
                         )
+                        Spacer(modifier = Modifier.width(8.dp))
                         TextButton(onClick = onRetry) {
                             Text(tr("Retry", "পুনরায় চেষ্টা করুন"), fontSize = 12.sp, color = palette.accentText, fontWeight = FontWeight.Bold)
                         }
