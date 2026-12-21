@@ -213,36 +213,26 @@ class ReportCardProfileMergeTest {
     }
 
     @Test
-    fun profileDebugLogFormatter_formatsPlainTextAndFieldSummaries() {
-        val entries = listOf(
-            com.example.reportcard.DebugLogEntry(
-                time = "12:00:01.100",
-                level = com.example.reportcard.DebugLogLevel.REQUEST,
-                text = "POST /graphql"
-            ),
-            com.example.reportcard.DebugLogEntry(
-                time = "12:00:01.350",
-                level = com.example.reportcard.DebugLogLevel.PASS,
-                text = "HTTP 200"
-            )
+    fun mergeStudentProfile_doesNotDuplicateLastNameWhenServerFirstNameAlreadyContainsFullName() {
+        val banglaMerged = mergeStudentProfile(
+            serverProfile = UserProfile(id = "u1", first_name = "নিহার সুলতানা ", last_name = ""),
+            studentItem = LeaderboardUserItem(user_id = "u1", name = "নিহার সুলতানা")
         )
-        val formatted = com.example.reportcard.ProfileDebugLogFormatter.formatAsPlainText(entries, "PASS")
-        org.junit.Assert.assertTrue(formatted.contains("status=PASS"))
-        org.junit.Assert.assertTrue(formatted.contains("[12:00:01.100] [REQ] POST /graphql"))
-        org.junit.Assert.assertTrue(formatted.contains("[12:00:01.350] [PASS] HTTP 200"))
+        assertEquals("নিহার সুলতানা", banglaMerged.first_name)
+        assertNull(banglaMerged.last_name)
 
-        val profileSummary = com.example.reportcard.ProfileDebugLogFormatter.summarizeProfileFields(
-            UserProfile(id = "u1", first_name = "Tanvir", user = UserInfo(phone = null))
+        val englishMerged = mergeStudentProfile(
+            serverProfile = UserProfile(id = "u2", first_name = "A R Tanvir", last_name = ""),
+            studentItem = LeaderboardUserItem(user_id = "u2", name = "A R Tanvir")
         )
-        org.junit.Assert.assertTrue(profileSummary.contains("id=PASS"))
-        org.junit.Assert.assertTrue(profileSummary.contains("first_name=PASS"))
-        org.junit.Assert.assertTrue(profileSummary.contains("phone=NULL"))
-        org.junit.Assert.assertTrue(profileSummary.contains("guardian_mobile=NULL"))
+        assertEquals("A R Tanvir", englishMerged.first_name)
+        assertNull(englishMerged.last_name)
 
-        val itemSummary = com.example.reportcard.ProfileDebugLogFormatter.describeLeaderboardItem(
-            LeaderboardUserItem(user_id = "abc123", name = "Tanvir", rank = 18, score = 99)
+        val partialMerged = mergeStudentProfile(
+            serverProfile = UserProfile(id = "u3", first_name = "Rafiq", last_name = ""),
+            studentItem = LeaderboardUserItem(user_id = "u3", name = "Rafiq Islam")
         )
-        org.junit.Assert.assertTrue(itemSummary.contains("user_id=SET(abc123)"))
-        org.junit.Assert.assertTrue(itemSummary.contains("phone=null"))
+        assertEquals("Rafiq", partialMerged.first_name)
+        assertEquals("Islam", partialMerged.last_name)
     }
 }

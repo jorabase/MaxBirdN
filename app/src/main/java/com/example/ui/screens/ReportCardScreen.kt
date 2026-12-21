@@ -649,8 +649,6 @@ fun ReportCardScreen(
                 isSelf = isSelf,
                 isLoadingProfile = uiState.isFetchingStudentProfile,
                 errorMessage = uiState.profileFetchError,
-                debugLogs = uiState.profileDebugLogs,
-                debugStatus = uiState.profileDebugStatus,
                 onRetry = {
                     val targetId = if (isSelf) myUserId else effectiveId
                     viewModel.fetchStudentFullProfile(
@@ -2737,8 +2735,6 @@ fun StudentProfileDetailDialog(
     isSelf: Boolean = false,
     isLoadingProfile: Boolean,
     errorMessage: String? = null,
-    debugLogs: List<com.example.reportcard.DebugLogEntry> = emptyList(),
-    debugStatus: String = "IDLE",
     onRetry: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
@@ -2955,14 +2951,6 @@ fun StudentProfileDetailDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // Live API Debug Terminal (shows request, reply, pass/fail, and one-tap copy)
-                ProfileDebugTerminalCard(
-                    logs = debugLogs,
-                    status = debugStatus,
-                    isLoading = isLoadingProfile,
-                    onRefresh = onRetry
-                )
-
                 // Profile Header Card (Avatar + Name + Rank Badge)
                 Card(
                     modifier = Modifier.fillMaxWidth(),

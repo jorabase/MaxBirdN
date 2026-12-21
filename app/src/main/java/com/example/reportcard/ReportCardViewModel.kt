@@ -46,8 +46,6 @@ data class ReportCardUiState(
     val selectedStudentFullProfile: UserProfile? = null,
     val isFetchingStudentProfile: Boolean = false,
     val profileFetchError: String? = null,
-    val profileDebugLogs: List<DebugLogEntry> = emptyList(),
-    val profileDebugStatus: String = "IDLE",
     val isRefreshing: Boolean = false,
     val errorMessage: String? = null,
     val userName: String = "",
@@ -421,7 +419,6 @@ class ReportCardViewModel(
     }
 
     private var leaderboardJob: Job? = null
-    private var lastLeaderboardDebugSummary: String = "No leaderboard API call recorded in this session"
 
     fun loadLeaderboard(programId: String, phaseId: String, subjectId: String, reset: Boolean = true) {
         leaderboardJob?.cancel()
@@ -461,7 +458,6 @@ class ReportCardViewModel(
                 }
 
                 var items = resp?.data ?: emptyList()
-                val sourceTag = if (items.isNotEmpty()) "API" else "EMPTY"
 
                 // If network returned empty, check local Room database cache for this specific subject
                 if (items.isEmpty() && leaderboardDao != null) {
@@ -472,13 +468,6 @@ class ReportCardViewModel(
                         }
                     } catch (_: Exception) {}
                 }
-
-                val withUserId = items.count { !it.effectiveUserId.isNullOrBlank() }
-                val withPhone = items.count { !it.effectivePhone.isNullOrBlank() }
-                val withRoll = items.count { !it.effectiveRoll.isNullOrBlank() }
-                val withGender = items.count { !firstNonBlank(it.gender, it.user?.gender).isNullOrBlank() }
-                val withDob = items.count { !firstNonBlank(it.dob, it.user?.dob).isNullOrBlank() }
-                lastLeaderboardDebugSummary = "POST /api/v1/results/rankings | source=$sourceTag | count=${items.size} | subject='${targetSubjectCode.ifBlank { "ALL" }}' | user_rank=${resp?.user_rank} | hasUserId=$withUserId/${items.size} | hasPhone=$withPhone/${items.size} | hasRoll=$withRoll/${items.size} | hasGender=$withGender/${items.size} | hasDob=$withDob/${items.size}"
 
                 val (resolvedRank, resolvedMarks) = resolveUserRankAndMarks(
                     subjectId = targetSubjectCode,
@@ -915,30 +904,7 @@ class ReportCardViewModel(
         val targetUserId = if (isSelf) myUserId else userId
         val fallbackPhone = if (isSelf) firstNonBlank(studentItem?.effectivePhone, _uiState.value.userPhone, sessionManager.getUserPhone()) else studentItem?.effectivePhone
 
-        val debugLogs = mutableListOf<DebugLogEntry>()
-        fun log(level: DebugLogLevel, text: String, status: String? = null) {
-            debugLogs.add(ProfileDebugLogFormatter.entry(level, text))
-            _uiState.update {
-                it.copy(
-                    profileDebugLogs = debugLogs.toList(),
-                    profileDebugStatus = status ?: it.profileDebugStatus
-                )
-            }
-        }
-
         viewModelScope.launch {
-            _uiState.update {
-                it.copy(
-                    profileDebugLogs = emptyList(),
-                    profileDebugStatus = "RUNNING"
-                )
-            }
-
-            log(DebugLogLevel.INFO, "=== Profile Lookup Started (forceRefresh=$forceRefresh) ===")
-            log(DebugLogLevel.INFO, "isSelf=$isSelf | myUserIdSet=${myUserId.isNotBlank()} | targetUserId='${targetUserId.ifBlank { "<blank>" }}' | canViewProfiles=${_uiState.value.canViewProfiles}")
-            log(DebugLogLevel.INFO, "Leaderboard API: $lastLeaderboardDebugSummary")
-            log(DebugLogLevel.INFO, "StudentItem: ${ProfileDebugLogFormatter.describeLeaderboardItem(studentItem)}")
-
             if (!forceRefresh && isSelf) {
                 val cached = _uiState.value.currentUserFullProfile
                 if (cached != null) {
@@ -948,16 +914,12 @@ class ReportCardViewModel(
                         fallbackPhone = fallbackPhone,
                         fallbackUserId = targetUserId
                     )
-                    log(DebugLogLevel.PASS, "CACHE HIT (self profile). Tap Refresh to query live server.")
-                    log(DebugLogLevel.INFO, "Field Result (CACHE): ${ProfileDebugLogFormatter.summarizeProfileFields(mergedCached)}")
                     _uiState.update {
                         it.copy(
                             selectedStudentFullProfile = mergedCached,
                             currentUserFullProfile = mergedCached,
                             isFetchingStudentProfile = false,
-                            profileFetchError = null,
-                            profileDebugLogs = debugLogs.toList(),
-                            profileDebugStatus = "PASS"
+                            profileFetchError = null
                         )
                     }
                     return@launch
@@ -976,49 +938,28 @@ class ReportCardViewModel(
                         fallbackUserId = targetUserId
                     )
                     _studentProfileCache[cacheKey] = mergedCached
-                    val missingPrivate = mergedCached.user?.phone.isNullOrBlank() &&
-                        mergedCached.guardian_mobile.isNullOrBlank() &&
-                        mergedCached.dob.isNullOrBlank() &&
-                        mergedCached.board_roll_number.isNullOrBlank() &&
-                        mergedCached.board_reg_number.isNullOrBlank()
-                    val cacheNotice = if (missingPrivate) {
-                        com.example.utils.AppLang.tr(
-                            "Server did not provide private details (phone, guardian, DOB, roll) for this student.",
-                            "সার্ভার থেকে এই শিক্ষার্থীর ব্যক্তিগত তথ্য (ফোন, অভিভাবক, জন্ম তারিখ, রোল) প্রদান করা হয়নি।"
-                        )
-                    } else null
-                    log(if (missingPrivate) DebugLogLevel.WARN else DebugLogLevel.PASS, "CACHE HIT (key='$cacheKey'). Tap Refresh to re-query live server.")
-                    log(if (missingPrivate) DebugLogLevel.WARN else DebugLogLevel.PASS, "Field Result (CACHE): ${ProfileDebugLogFormatter.summarizeProfileFields(mergedCached)}")
                     _uiState.update {
                         it.copy(
                             selectedStudentFullProfile = mergedCached,
                             isFetchingStudentProfile = false,
-                            profileFetchError = cacheNotice,
-                            profileDebugLogs = debugLogs.toList(),
-                            profileDebugStatus = if (missingPrivate) "WARN" else "PASS"
+                            profileFetchError = null
                         )
                     }
                     return@launch
                 }
             }
 
-            log(DebugLogLevel.INFO, "Cache bypassed/miss -> querying live server...")
             _uiState.update {
                 it.copy(
                     isFetchingStudentProfile = true,
                     selectedStudentFullProfile = null,
-                    profileFetchError = null,
-                    profileDebugLogs = debugLogs.toList(),
-                    profileDebugStatus = "RUNNING"
+                    profileFetchError = null
                 )
             }
 
             try {
                 var serverProfile: UserProfile? = null
-                var serverSource = "NONE"
                 var lastDiagnosticError: String? = null
-                var hadAnyHttpSuccess = false
-                var hadAnyHardError = false
 
                 val candidateIds = if (isSelf) {
                     listOf(myUserId)
@@ -1030,10 +971,6 @@ class ReportCardViewModel(
                         phaseId = _uiState.value.selectedPhase?.id.orEmpty()
                     )
                 }
-                log(
-                    if (candidateIds.isEmpty()) DebugLogLevel.FAIL else DebugLogLevel.INFO,
-                    "Candidate IDs (${candidateIds.size}): ${if (candidateIds.isEmpty()) "NONE" else candidateIds.joinToString(", ")}"
-                )
 
                 if (candidateIds.isNotEmpty()) {
                     val fullQueryString = """
@@ -1081,141 +1018,39 @@ class ReportCardViewModel(
                         }
                     """.trimIndent()
 
-                    val coreQueryString = """
-                        query GetProfile(${'$'}user_id: String, ${'$'}type: String!) {
-                          profile(user_id: ${'$'}user_id, type: ${'$'}type) {
-                            id
-                            first_name
-                            last_name
-                            avatar
-                            gender
-                            dob
-                            study_group
-                            passing_year
-                            class {
-                              code
-                              display
-                            }
-                            school {
-                              id
-                              name
-                              address {
-                                district {
-                                  code
-                                  display
-                                }
-                                division {
-                                  code
-                                  display
-                                }
-                              }
-                            }
-                            user {
-                              phone
-                              email
-                            }
-                          }
-                        }
-                    """.trimIndent()
-
-                    val profileAdapter = ShikhoApiService.getSharedMoshi().adapter(ProfileResponse::class.java)
-
-                    suspend fun executeRawProfileQuery(
-                        mode: String,
-                        queryString: String,
-                        vars: Map<String, Any>
-                    ): ProfileResponse? {
-                        val startedAt = System.currentTimeMillis()
-                        val varsDisplay = vars.entries.joinToString(", ") { "${it.key}=${it.value}" }
-                        log(DebugLogLevel.REQUEST, "POST https://api.shikho.com/graphql | op=GetProfile | mode=$mode | vars={$varsDisplay}")
-                        return try {
-                            val response = apiService.postGraphQlRaw(
-                                GraphQlQuery(
-                                    query = queryString,
-                                    operationName = "GetProfile",
-                                    variables = vars
-                                )
-                            )
-                            val elapsed = System.currentTimeMillis() - startedAt
-                            val code = response.code()
-                            if (response.isSuccessful) {
-                                hadAnyHttpSuccess = true
-                                val rawBody = response.body()?.string().orEmpty()
-                                val parsed = try {
-                                    if (rawBody.isNotBlank()) profileAdapter.fromJson(rawBody) else null
-                                } catch (pe: Exception) {
-                                    hadAnyHardError = true
-                                    lastDiagnosticError = "JSON parse failed: ${pe.message}"
-                                    log(DebugLogLevel.FAIL, "HTTP $code (${elapsed}ms) | mode=$mode | PARSE_ERROR: ${pe.message}")
-                                    log(DebugLogLevel.RAW, "Reply ($mode):\n${ProfileDebugLogFormatter.formatAndRedactJson(rawBody)}")
-                                    return null
-                                }
-                                val errList = parsed?.errors
-                                val errText = errList?.mapNotNull { it.message?.trim()?.takeIf { m -> m.isNotEmpty() } }?.joinToString("; ")
-                                val hasProfile = parsed?.data?.profile != null
-                                val summaryLevel = when {
-                                    !errText.isNullOrBlank() -> DebugLogLevel.WARN
-                                    hasProfile -> DebugLogLevel.PASS
-                                    else -> DebugLogLevel.WARN
-                                }
-                                log(
-                                    summaryLevel,
-                                    "HTTP $code (${elapsed}ms) | mode=$mode | parse=OK | profile=${if (hasProfile) "NOT_NULL" else "NULL"} | errors=${errText ?: "NONE"}"
-                                )
-                                log(DebugLogLevel.RAW, "Reply ($mode):\n${ProfileDebugLogFormatter.formatAndRedactJson(rawBody)}")
-                                if (!errText.isNullOrBlank()) {
-                                    lastDiagnosticError = errText
-                                }
-                                parsed
-                            } else {
-                                hadAnyHardError = true
-                                val errBody = try { response.errorBody()?.string().orEmpty() } catch (_: Exception) { "" }
-                                val msg = "HTTP $code ${response.message().orEmpty()}".trim()
-                                lastDiagnosticError = msg
-                                log(DebugLogLevel.FAIL, "$msg (${elapsed}ms) | mode=$mode")
-                                log(DebugLogLevel.RAW, "ErrorBody ($mode):\n${ProfileDebugLogFormatter.formatAndRedactJson(errBody)}")
-                                null
-                            }
-                        } catch (e: kotlinx.coroutines.CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            hadAnyHardError = true
-                            val elapsed = System.currentTimeMillis() - startedAt
-                            val msg = "${e.javaClass.simpleName}: ${e.message ?: "Unknown error"}"
-                            lastDiagnosticError = msg
-                            log(DebugLogLevel.FAIL, "FAILED (${elapsed}ms) | mode=$mode | $msg")
-                            android.util.Log.w("ReportCardVM", "getProfile($mode) failed: $msg")
-                            null
-                        }
-                    }
-
                     for (candidateId in candidateIds) {
                         val vars = mutableMapOf<String, Any>("type" to "student")
                         if (candidateId.isNotBlank()) {
                             vars["user_id"] = candidateId
                         }
 
-                        val fullRes = executeRawProfileQuery("full", fullQueryString, vars)
-                        serverProfile = fullRes?.data?.profile
-                        if (serverProfile != null) {
-                            serverSource = "SERVER_FULL"
-                            break
+                        val res = try {
+                            apiService.getProfile(
+                                GraphQlQuery(
+                                    query = fullQueryString,
+                                    operationName = "GetProfile",
+                                    variables = vars
+                                )
+                            )
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            lastDiagnosticError = e.message
+                            null
                         }
 
-                        val coreRes = executeRawProfileQuery("core", coreQueryString, vars)
-                        serverProfile = coreRes?.data?.profile
+                        if (!res?.errors.isNullOrEmpty()) {
+                            val errText = res?.errors?.mapNotNull { it.message?.trim()?.takeIf { m -> m.isNotEmpty() } }?.joinToString("; ")
+                            if (!errText.isNullOrBlank()) {
+                                lastDiagnosticError = errText
+                            }
+                        }
+
+                        serverProfile = res?.data?.profile
                         if (serverProfile != null) {
-                            serverSource = "SERVER_CORE"
                             break
                         }
                     }
-                } else {
-                    hadAnyHardError = true
-                    lastDiagnosticError = com.example.utils.AppLang.tr(
-                        "Student user ID not available from leaderboard.",
-                        "লিডারবোর্ড থেকে শিক্ষার্থীর ইউজার আইডি পাওয়া যায়নি।"
-                    )
-                    log(DebugLogLevel.FAIL, "Aborted: no valid candidate user_id found (Room composite key filtered out).")
                 }
 
                 if (serverProfile != null) {
@@ -1225,31 +1060,6 @@ class ReportCardViewModel(
                         fallbackPhone = fallbackPhone,
                         fallbackUserId = targetUserId
                     )
-                    val missingPrivateFields = finalProfile.user?.phone.isNullOrBlank() &&
-                        finalProfile.guardian_mobile.isNullOrBlank() &&
-                        finalProfile.dob.isNullOrBlank() &&
-                        finalProfile.board_roll_number.isNullOrBlank() &&
-                        finalProfile.board_reg_number.isNullOrBlank()
-                    val finalStatus = if (!isSelf && missingPrivateFields) "WARN" else "PASS"
-                    val infoNotice = if (!isSelf && missingPrivateFields) {
-                        lastDiagnosticError?.takeIf { it.isNotBlank() } ?: com.example.utils.AppLang.tr(
-                            "Server did not provide private details (phone, guardian, DOB, roll) for this student.",
-                            "সার্ভার থেকে এই শিক্ষার্থীর ব্যক্তিগত তথ্য (ফোন, অভিভাবক, জন্ম তারিখ, রোল) প্রদান করা হয়নি।"
-                        )
-                    } else null
-
-                    log(
-                        if (finalStatus == "PASS") DebugLogLevel.PASS else DebugLogLevel.WARN,
-                        "DONE | source=$serverSource | missingPrivateFields=$missingPrivateFields"
-                    )
-                    log(
-                        if (finalStatus == "PASS") DebugLogLevel.PASS else DebugLogLevel.WARN,
-                        "Field Result (SERVER): ${ProfileDebugLogFormatter.summarizeProfileFields(serverProfile)}"
-                    )
-                    log(
-                        DebugLogLevel.INFO,
-                        "Field Result (MERGED): ${ProfileDebugLogFormatter.summarizeProfileFields(finalProfile)}"
-                    )
 
                     if (isSelf) {
                         _uiState.update {
@@ -1257,9 +1067,7 @@ class ReportCardViewModel(
                                 selectedStudentFullProfile = finalProfile,
                                 currentUserFullProfile = finalProfile,
                                 isFetchingStudentProfile = false,
-                                profileFetchError = infoNotice,
-                                profileDebugLogs = debugLogs.toList(),
-                                profileDebugStatus = finalStatus
+                                profileFetchError = null
                             )
                         }
                     } else {
@@ -1271,44 +1079,25 @@ class ReportCardViewModel(
                             it.copy(
                                 selectedStudentFullProfile = finalProfile,
                                 isFetchingStudentProfile = false,
-                                profileFetchError = infoNotice,
-                                profileDebugLogs = debugLogs.toList(),
-                                profileDebugStatus = finalStatus
+                                profileFetchError = null
                             )
                         }
                     }
                 } else {
-                    val finalStatus = if (hadAnyHardError && !hadAnyHttpSuccess) "FAIL" else "WARN"
                     if (isSelf) {
-                        log(DebugLogLevel.FAIL, "DONE | source=NONE | server returned null profile for self.")
                         _uiState.update {
                             it.copy(
                                 isFetchingStudentProfile = false,
-                                profileFetchError = lastDiagnosticError ?: if (it.selectedStudentFullProfile == null) com.example.utils.AppLang.tr("Details not found", "তথ্য পাওয়া যায়নি") else null,
-                                profileDebugLogs = debugLogs.toList(),
-                                profileDebugStatus = finalStatus
+                                profileFetchError = lastDiagnosticError ?: if (it.selectedStudentFullProfile == null) com.example.utils.AppLang.tr("Details not found", "তথ্য পাওয়া যায়নি") else null
                             )
                         }
                     } else {
                         val generatedProfile = buildDetailedStudentProfile(studentItem, targetUserId, isSelf = false)
-                        log(
-                            if (finalStatus == "FAIL") DebugLogLevel.FAIL else DebugLogLevel.WARN,
-                            "DONE | source=LEADERBOARD_FALLBACK | serverProfile=NULL"
-                        )
-                        log(
-                            DebugLogLevel.INFO,
-                            "Field Result (FALLBACK): ${ProfileDebugLogFormatter.summarizeProfileFields(generatedProfile)}"
-                        )
                         _uiState.update {
                             it.copy(
                                 selectedStudentFullProfile = generatedProfile,
                                 isFetchingStudentProfile = false,
-                                profileFetchError = lastDiagnosticError ?: com.example.utils.AppLang.tr(
-                                    "Server did not return full profile details for this student.",
-                                    "সার্ভার থেকে এই শিক্ষার্থীর পূর্ণাঙ্গ প্রোফাইল তথ্য পাওয়া যায়নি।"
-                                ),
-                                profileDebugLogs = debugLogs.toList(),
-                                profileDebugStatus = finalStatus
+                                profileFetchError = lastDiagnosticError
                             )
                         }
                     }
@@ -1316,14 +1105,11 @@ class ReportCardViewModel(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                log(DebugLogLevel.FAIL, "UNHANDLED: ${e.javaClass.simpleName}: ${e.localizedMessage}")
                 if (isSelf) {
                     _uiState.update {
                         it.copy(
                             isFetchingStudentProfile = false,
-                            profileFetchError = e.localizedMessage,
-                            profileDebugLogs = debugLogs.toList(),
-                            profileDebugStatus = "FAIL"
+                            profileFetchError = e.localizedMessage
                         )
                     }
                 } else {
@@ -1332,9 +1118,7 @@ class ReportCardViewModel(
                         it.copy(
                             selectedStudentFullProfile = generatedProfile,
                             isFetchingStudentProfile = false,
-                            profileFetchError = e.localizedMessage,
-                            profileDebugLogs = debugLogs.toList(),
-                            profileDebugStatus = "FAIL"
+                            profileFetchError = e.localizedMessage
                         )
                     }
                 }
@@ -1445,9 +1229,7 @@ class ReportCardViewModel(
             it.copy(
                 selectedStudentFullProfile = null,
                 isFetchingStudentProfile = false,
-                profileFetchError = null,
-                profileDebugLogs = emptyList(),
-                profileDebugStatus = "IDLE"
+                profileFetchError = null
             )
         }
     }
@@ -1502,6 +1284,19 @@ internal fun mergeStudentProfile(
         fallbackNameParts.firstOrNull()
     }
     val fallbackLastName = if (fallbackNameParts.size > 1) fallbackNameParts.last() else null
+    val serverFirstName = firstNonBlank(serverProfile.first_name)
+    val serverLastName = firstNonBlank(serverProfile.last_name)
+    val mergedFirstName = serverFirstName ?: fallbackFirstName
+    val mergedLastName = when {
+        serverLastName != null -> serverLastName
+        serverFirstName == null -> fallbackLastName
+        fallbackLastName != null && serverFirstName.split(Regex("\\s+")).lastOrNull()
+            ?.equals(fallbackLastName, ignoreCase = true) == true -> null
+        fallbackLastName != null && studentItem?.effectiveName?.trim()
+            ?.replace(Regex("\\s+"), " ")
+            ?.equals(serverFirstName.replace(Regex("\\s+"), " "), ignoreCase = true) == true -> null
+        else -> fallbackLastName
+    }
 
     val mergedPhone = firstNonBlank(serverProfile.user?.phone, studentItem?.effectivePhone, fallbackPhone)
     val mergedEmail = firstNonBlank(serverProfile.user?.email)
@@ -1558,8 +1353,8 @@ internal fun mergeStudentProfile(
 
     return serverProfile.copy(
         id = firstNonBlank(serverProfile.id, fallbackUserId, studentItem?.effectiveUserId),
-        first_name = firstNonBlank(serverProfile.first_name, fallbackFirstName),
-        last_name = firstNonBlank(serverProfile.last_name, fallbackLastName),
+        first_name = mergedFirstName,
+        last_name = mergedLastName,
         avatar = firstNonBlank(serverProfile.avatar, studentItem?.effectiveAvatar),
         gender = firstNonBlank(serverProfile.gender, studentItem?.gender, studentItem?.user?.gender),
         dob = firstNonBlank(serverProfile.dob, studentItem?.dob, studentItem?.user?.dob),
