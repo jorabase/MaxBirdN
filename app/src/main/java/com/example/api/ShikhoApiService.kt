@@ -54,6 +54,9 @@ interface ShikhoApiService {
     suspend fun getProfile(@Body query: GraphQlQuery): ProfileResponse
 
     @POST("/graphql")
+    suspend fun postGraphQlRaw(@Body query: GraphQlQuery): Response<ResponseBody>
+
+    @POST("/graphql")
     suspend fun setPin(@Body query: GraphQlQuery): SetPinResponse
 
     @POST("/graphql")
@@ -201,6 +204,40 @@ interface ShikhoApiService {
 
         @Volatile
         private var cachedInstance: ShikhoApiService? = null
+
+        @Volatile
+        private var sharedMoshi: Moshi? = null
+
+        fun getSharedMoshi(): Moshi {
+            return sharedMoshi ?: synchronized(this) {
+                sharedMoshi ?: Moshi.Builder()
+                    .add(FlexibleIntAdapter())
+                    .add(FlexibleLongAdapter())
+                    .add(object {
+                        @FromJson
+                        fun fromJson(reader: JsonReader): String? {
+                            return when (reader.peek()) {
+                                JsonReader.Token.NULL -> reader.nextNull()
+                                JsonReader.Token.STRING,
+                                JsonReader.Token.NUMBER -> reader.nextString()
+                                JsonReader.Token.BOOLEAN -> reader.nextBoolean().toString()
+                                else -> {
+                                    reader.skipValue()
+                                    null
+                                }
+                            }
+                        }
+
+                        @ToJson
+                        fun toJson(writer: JsonWriter, value: String?) {
+                            writer.value(value)
+                        }
+                    })
+                    .addLast(KotlinJsonAdapterFactory())
+                    .build()
+                    .also { sharedMoshi = it }
+            }
+        }
 
         @Volatile
         private var sharedRefreshClient: OkHttpClient? = null
@@ -400,36 +437,10 @@ interface ShikhoApiService {
                     .retryOnConnectionFailure(true)
                     .build()
 
-                val moshi = Moshi.Builder()
-                    .add(FlexibleIntAdapter())
-                    .add(FlexibleLongAdapter())
-                    .add(object {
-                        @FromJson
-                        fun fromJson(reader: JsonReader): String? {
-                            return when (reader.peek()) {
-                                JsonReader.Token.NULL -> reader.nextNull()
-                                JsonReader.Token.STRING,
-                                JsonReader.Token.NUMBER -> reader.nextString()
-                                JsonReader.Token.BOOLEAN -> reader.nextBoolean().toString()
-                                else -> {
-                                    reader.skipValue()
-                                    null
-                                }
-                            }
-                        }
-
-                        @ToJson
-                        fun toJson(writer: JsonWriter, value: String?) {
-                            writer.value(value)
-                        }
-                    })
-                    .addLast(KotlinJsonAdapterFactory())
-                    .build()
-
                 val instance = Retrofit.Builder()
                     .baseUrl(BASE_URL)
                     .client(client)
-                    .addConverterFactory(MoshiConverterFactory.create(moshi))
+                    .addConverterFactory(MoshiConverterFactory.create(getSharedMoshi()))
                     .build()
                     .create(ShikhoApiService::class.java)
 

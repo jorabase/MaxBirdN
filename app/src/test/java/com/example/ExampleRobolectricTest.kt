@@ -117,4 +117,14 @@ class ExampleRobolectricTest {
     org.junit.Assert.assertTrue(displayId.startsWith("MX-"))
     org.junit.Assert.assertEquals(17, displayId.length) // MX-XXXX-XXXX-XXXX = 17 chars
   }
+
+  @Test
+  fun `profile debug log redacts sensitive keys and bearer tokens`() {
+    val raw = """{"data":{"profile":null,"access_token":"secret-123","note":"Bearer eyJhbGciOiJIUzI1NiJ9.abc"},"errors":[{"message":"Forbidden"}]}"""
+    val cleaned = com.example.reportcard.ProfileDebugLogFormatter.formatAndRedactJson(raw)
+    org.junit.Assert.assertFalse(cleaned.contains("secret-123"))
+    org.junit.Assert.assertFalse(cleaned.contains("eyJhbGciOiJIUzI1NiJ9"))
+    org.junit.Assert.assertTrue(cleaned.contains("<REDACTED>"))
+    org.junit.Assert.assertTrue(cleaned.contains("Forbidden"))
+  }
 }

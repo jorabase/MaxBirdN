@@ -211,4 +211,38 @@ class ReportCardProfileMergeTest {
             ).effectivePhone
         )
     }
+
+    @Test
+    fun profileDebugLogFormatter_formatsPlainTextAndFieldSummaries() {
+        val entries = listOf(
+            com.example.reportcard.DebugLogEntry(
+                time = "12:00:01.100",
+                level = com.example.reportcard.DebugLogLevel.REQUEST,
+                text = "POST /graphql"
+            ),
+            com.example.reportcard.DebugLogEntry(
+                time = "12:00:01.350",
+                level = com.example.reportcard.DebugLogLevel.PASS,
+                text = "HTTP 200"
+            )
+        )
+        val formatted = com.example.reportcard.ProfileDebugLogFormatter.formatAsPlainText(entries, "PASS")
+        org.junit.Assert.assertTrue(formatted.contains("status=PASS"))
+        org.junit.Assert.assertTrue(formatted.contains("[12:00:01.100] [REQ] POST /graphql"))
+        org.junit.Assert.assertTrue(formatted.contains("[12:00:01.350] [PASS] HTTP 200"))
+
+        val profileSummary = com.example.reportcard.ProfileDebugLogFormatter.summarizeProfileFields(
+            UserProfile(id = "u1", first_name = "Tanvir", user = UserInfo(phone = null))
+        )
+        org.junit.Assert.assertTrue(profileSummary.contains("id=PASS"))
+        org.junit.Assert.assertTrue(profileSummary.contains("first_name=PASS"))
+        org.junit.Assert.assertTrue(profileSummary.contains("phone=NULL"))
+        org.junit.Assert.assertTrue(profileSummary.contains("guardian_mobile=NULL"))
+
+        val itemSummary = com.example.reportcard.ProfileDebugLogFormatter.describeLeaderboardItem(
+            LeaderboardUserItem(user_id = "abc123", name = "Tanvir", rank = 18, score = 99)
+        )
+        org.junit.Assert.assertTrue(itemSummary.contains("user_id=SET(abc123)"))
+        org.junit.Assert.assertTrue(itemSummary.contains("phone=null"))
+    }
 }
